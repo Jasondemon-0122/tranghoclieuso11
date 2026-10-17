@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #F7F3E8;
+  color: #0F2942;
+  margin: 0;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  overflow-x: hidden;
+}
+
+/* ============================================================================
+   TAILWIND DESIGN SYSTEM: MOTION & TRANSITIONS LAYER
+   ============================================================================ */
+@layer utilities {
+  /* Stagger animation delay tokens */
+  .stagger-1 { animation-delay: 80ms; }
+  .stagger-2 { animation-delay: 160ms; }
+  .stagger-3 { animation-delay: 240ms; }
+  .stagger-4 { animation-delay: 320ms; }
+  .stagger-5 { animation-delay: 400ms; }
+  .stagger-6 { animation-delay: 480ms; }
+
+  /* Smooth page transition container */
+  .page-transition-enter {
+    animation: page-fade-scale 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    will-change: transform, opacity;
+  }
+
+  /* Micro-interaction: Hover Lift */
+  .hover-lift {
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .hover-lift:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 20px 30px -10px rgba(15, 41, 66, 0.12), 0 10px 15px -5px rgba(139, 26, 26, 0.08);
+  }
+
+  /* Micro-interaction: Card Card Lift with Imperial Golden Hue */
+  .hover-card-imperial {
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease;
+  }
+  .hover-card-imperial:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 25px 40px -15px rgba(139, 26, 26, 0.22), 0 12px 20px -8px rgba(200, 157, 60, 0.18);
+  }
+
+  /* Shimmer gradient overlay */
+  .bg-shimmer {
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.3) 50%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 2.5s infinite linear;
+  }
+
+  /* Imperial Golden Aura Glow */
+  .gold-glow {
+    box-shadow: 0 0 25px -4px rgba(200, 157, 60, 0.5);
+  }
+
+  /* Glassmorphism with smooth backdrop */
+  .glass-header {
+    background-color: rgba(139, 26, 26, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}
+
+/* ============================================================================
+   ACCESSIBILITY: REDUCED MOTION SUPPORT (WCAG 2.1)
+   ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
