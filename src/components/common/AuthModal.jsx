@@ -23,7 +23,7 @@ import {
   reconcileClassAndStudent
 } from "../../utils/classEnrollmentUtils";
 
-export default function AuthModal({ isOpen, onClose, initialTab = "login", initialRole = "student" }) {
+export default function AuthModal({ isOpen, onClose, initialTab = "login", initialRole = "student", noticeMessage = "" }) {
   const { login, register, authLoading, authError } = useAuthStore();
   const { siteData, classesList } = useAppStore();
 
@@ -198,6 +198,16 @@ export default function AuthModal({ isOpen, onClose, initialTab = "login", initi
         </div>
 
         <div className="p-6">
+          {/* Thông báo yêu cầu đăng nhập từ nội dung khóa */}
+          {noticeMessage && !successMsg && (
+            <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-semibold flex items-center gap-2.5 animate-fadeIn shadow-2xs">
+              <div className="p-1 rounded-full bg-amber-200 text-amber-800 shrink-0">
+                <Lock className="w-3.5 h-3.5" />
+              </div>
+              <span className="leading-relaxed">{noticeMessage}</span>
+            </div>
+          )}
+
           {/* Thông báo Thành công */}
           {successMsg && (
             <div className="mb-4 p-3 rounded-lg bg-green-50 border border-green-200 text-green-800 text-sm font-semibold flex items-center gap-2">

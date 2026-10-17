@@ -367,6 +367,34 @@ export default function LandingPage() {
   // State cho Auth Modal (Đăng nhập & Đăng ký)
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authModalTab, setAuthModalTab] = useState("login");
+  const [authNoticeMessage, setAuthNoticeMessage] = useState("");
+
+  // BẢO VỆ ĐIỀU HƯỚNG: Khi chưa đăng nhập, chỉ được xem Trang chủ ("home")
+  useEffect(() => {
+    if (!currentUser && activeMainTabId && activeMainTabId !== "home") {
+      setActiveMainTabId("home");
+    }
+  }, [currentUser, activeMainTabId, setActiveMainTabId]);
+
+  // Điều hướng an toàn giữa các tab/chuyên đề
+  const handleNavigateTab = (tabId, tabTitle = "") => {
+    if (!tabId || tabId === "home") {
+      setActiveMainTabId("home");
+      scrollToId("sec-banner");
+      return;
+    }
+
+    // Nếu chưa đăng nhập: Chặn vào trang khác và mở modal đăng nhập
+    if (!currentUser) {
+      setAuthNoticeMessage(`Vui lòng đăng nhập tài khoản Học sinh hoặc Giáo viên để xem chuyên đề "${tabTitle || 'bài học'}"!`);
+      setAuthModalTab("login");
+      setShowAuthModal(true);
+      return;
+    }
+
+    setActiveMainTabId(tabId);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   // State cho Accordion FAQ
   const [expandedFaqIndex, setExpandedFaqIndex] = useState(0);
@@ -406,8 +434,14 @@ export default function LandingPage() {
     if (el) el.scrollIntoView({ behavior: "smooth" });
   };
 
-  // Mở Dashboard với tab cụ thể
+  // Mở Dashboard với tab cụ thể (Chỉ dành cho Giáo viên & Quản trị viên)
   const handleOpenDashboardTab = (tab) => {
+    if (!currentUser || (currentUser.role !== "teacher" && currentUser.role !== "admin")) {
+      setAuthNoticeMessage("Trang quản trị CMS & Dashboard chỉ dành cho Giáo viên và Ban Quản Trị!");
+      setAuthModalTab("login");
+      setShowAuthModal(true);
+      return;
+    }
     setDashboardInitialTab(tab);
     setActiveView("teacher-dashboard");
   };
@@ -515,6 +549,10 @@ export default function LandingPage() {
 
   // Nếu chuyển sang Dashboard toàn trang (Analytics / User Directory / Full CMS)
   if (activeView === "teacher-dashboard") {
+    if (!currentUser || (currentUser.role !== "teacher" && currentUser.role !== "admin")) {
+      setActiveView("landing");
+      return null;
+    }
     return (
       <TeacherDashboard
         initialTab={dashboardInitialTab}
@@ -595,12 +633,8 @@ export default function LandingPage() {
                   return (
                     <button
                       key={tab.id}
-                      onClick={() => {
-                        setActiveMainTabId(tab.id);
-                        if (tab.id === "home") scrollToId("sec-banner");
-                        else window.scrollTo({ top: 0, behavior: "smooth" });
-                      }}
-                      className={`px-3.5 py-1.5 rounded-xl transition-all duration-200 active:scale-95 whitespace-nowrap flex items-center gap-1.5 ${
+                      onClick={() => handleNavigateTab(tab.id, tab.title)}
+                      className={`px-3.5 py-1.5 rounded-xl transition-all duration-200 active:scale-95 whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
                         isActive
                           ? "bg-amber-400 text-[#0F2942] font-black shadow-md ring-2 ring-amber-300/60 scale-[1.02]"
                           : "text-white/85 hover:text-white hover:bg-white/10"
@@ -608,6 +642,9 @@ export default function LandingPage() {
                     >
                       <TabIcon className="w-3.5 h-3.5" />
                       <span>{tab.title}</span>
+                      {!currentUser && tab.id !== "home" && (
+                        <Lock className="w-3 h-3 text-amber-300/90 shrink-0" title="Yêu cầu đăng nhập để xem nội dung" />
+                      )}
                       {tab.visible === false && (
                         <span className="w-1.5 h-1.5 rounded-full bg-red-400" title="Đang ẩn với học sinh" />
                       )}
@@ -635,6 +672,7 @@ export default function LandingPage() {
             {/* Avatar User Tinh Gọn - Giải quyết triệt để lỗi tên dài làm dồn chữ banner */}
             <UserAvatarMenu
               onOpenAuth={(tab) => {
+                setAuthNoticeMessage("");
                 setAuthModalTab(tab);
                 setShowAuthModal(true);
               }}
@@ -654,18 +692,17 @@ export default function LandingPage() {
               return (
                 <button
                   key={tab.id}
-                  onClick={() => {
-                    setActiveMainTabId(tab.id);
-                    if (tab.id === "home") scrollToId("sec-banner");
-                    else window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all duration-200 active:scale-95 flex items-center gap-1 ${
+                  onClick={() => handleNavigateTab(tab.id, tab.title)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all duration-200 active:scale-95 flex items-center gap-1 cursor-pointer ${
                     isActive
                       ? "bg-amber-400 text-[#0F2942] font-black shadow-sm scale-[1.02]"
                       : "bg-white/10 text-white hover:bg-white/20"
                   }`}
                 >
                   <span>{tab.title}</span>
+                  {!currentUser && tab.id !== "home" && (
+                    <Lock className="w-2.5 h-2.5 text-amber-300/90 shrink-0" />
+                  )}
                 </button>
               );
             })}
@@ -950,10 +987,7 @@ export default function LandingPage() {
                       {/* DẠNG 1: BANNER KHỔ RỘNG */}
                       {reform.displayMode === "banner" ? (
                         <div
-                          onClick={() => {
-                            setActiveMainTabId(reform.id);
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }}
+                          onClick={() => handleNavigateTab(reform.id, reform.title)}
                           className="cursor-pointer"
                         >
                           {/* Khung Panorama Banner */}
@@ -1029,10 +1063,7 @@ export default function LandingPage() {
                       ) : reform.displayMode === "overlay" ? (
                         /* DẠNG 2: KHUNG ẢNH KÈM CHỮ NỔI BẬT (OVERLAY GLASS) */
                         <div
-                          onClick={() => {
-                            setActiveMainTabId(reform.id);
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }}
+                          onClick={() => handleNavigateTab(reform.id, reform.title)}
                           className="cursor-pointer relative min-h-[380px] sm:min-h-[420px] flex flex-col justify-end p-5 overflow-hidden group"
                         >
                           {/* Nền Media toàn phần */}
@@ -1104,10 +1135,7 @@ export default function LandingPage() {
                       ) : (
                         /* DẠNG 3: KHUNG CHUẨN (STANDARD) */
                         <div
-                          onClick={() => {
-                            setActiveMainTabId(reform.id);
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }}
+                          onClick={() => handleNavigateTab(reform.id, reform.title)}
                           className="cursor-pointer"
                         >
                           <div className="relative h-64 overflow-hidden bg-stone-900 group">
@@ -1176,13 +1204,20 @@ export default function LandingPage() {
 
                       <div className="px-6 pb-6 text-center">
                         <button
-                          onClick={() => {
-                            setActiveMainTabId(reform.id);
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }}
-                          className="w-full py-3 rounded-xl bg-gradient-to-r from-[#8B1A1A] via-[#9e1f1f] to-[#8B1A1A] group-hover:from-[#9e1f1f] group-hover:to-[#701414] text-white font-montserrat font-bold text-xs uppercase tracking-wider transition-all duration-300 shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+                          onClick={() => handleNavigateTab(reform.id, reform.title)}
+                          className="w-full py-3 rounded-xl bg-gradient-to-r from-[#8B1A1A] via-[#9e1f1f] to-[#8B1A1A] group-hover:from-[#9e1f1f] group-hover:to-[#701414] text-white font-montserrat font-bold text-xs uppercase tracking-wider transition-all duration-300 shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer"
                         >
-                          <span>Vào Đọc Tư Liệu & Gửi Câu Hỏi</span>
+                          {!currentUser ? (
+                            <>
+                              <Lock className="w-3.5 h-3.5 text-amber-300" />
+                              <span>Đăng Nhập Để Vào Học</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>Vào Đọc Tư Liệu & Gửi Câu Hỏi</span>
+                              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                            </>
+                          )}
                         </button>
                       </div>
                     </div>
@@ -1502,6 +1537,68 @@ export default function LandingPage() {
             { id: "resources", title: "Tư liệu & Khảo sát", content: "", blocks: [] }
           ]
         };
+
+        // BẢO VỆ CHUYÊN ĐỀ: Nếu chưa đăng nhập, hiển thị màn hình Khóa truy cập
+        if (!currentUser) {
+          return (
+            <div className="flex-1 w-full py-16 px-4 flex flex-col items-center justify-center min-h-[65vh] bg-stone-100/80 animate-fade-in">
+              <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-stone-200 shadow-xl text-center relative overflow-hidden">
+                <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-[#8B1A1A] via-amber-400 to-[#8B1A1A]" />
+
+                <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center mx-auto mb-4 shadow-xs">
+                  <Lock className="w-8 h-8" />
+                </div>
+
+                <span className="inline-block px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-200 mb-3">
+                  Nội Dung Yêu Cầu Đăng Nhập
+                </span>
+
+                <h3 className="font-montserrat font-black text-xl uppercase text-[#8B1A1A] mb-2">
+                  {currentTab?.title || "Chuyên Đề Lịch Sử"}
+                </h3>
+
+                <p className="text-xs text-stone-600 leading-relaxed mb-6">
+                  Toàn bộ tài liệu chuyên sâu, video bài giảng, hình ảnh phục dựng và hệ thống bài tập chỉ dành cho Học sinh & Giáo viên đã đăng nhập hệ thống.
+                </p>
+
+                <div className="space-y-2.5">
+                  <button
+                    onClick={() => {
+                      setAuthNoticeMessage(`Vui lòng đăng nhập để mở khóa chuyên đề "${currentTab?.title || 'bài học'}"!`);
+                      setAuthModalTab("login");
+                      setShowAuthModal(true);
+                    }}
+                    className="w-full py-3 rounded-xl bg-[#8B1A1A] hover:bg-[#6e1414] text-white font-montserrat font-bold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Lock className="w-4 h-4 text-amber-300" />
+                    <span>Đăng Nhập Mở Khóa Bài Học</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setAuthNoticeMessage(`Đăng ký tài khoản mới để tham gia lớp học chuyên đề "${currentTab?.title || 'Lịch sử'}"!`);
+                      setAuthModalTab("register");
+                      setShowAuthModal(true);
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition cursor-pointer"
+                  >
+                    Chưa có tài khoản? Đăng ký ngay
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setActiveMainTabId("home");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="w-full py-2 text-stone-500 hover:text-stone-800 text-xs font-semibold transition cursor-pointer"
+                  >
+                    ← Quay Về Trang Chủ
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        }
 
         // Quản lý tiến trình học tập bắt buộc của học sinh cho cuộc cải cách này
         const studentKey = currentUser?.id || currentUser?.username || currentUser?.email || "guest_student";
@@ -2905,8 +3002,12 @@ export default function LandingPage() {
       {/* ================= MODAL ĐĂNG NHẬP & ĐĂNG KÝ ================= */}
       <AuthModal
         isOpen={showAuthModal}
-        onClose={() => setShowAuthModal(false)}
+        onClose={() => {
+          setShowAuthModal(false);
+          setAuthNoticeMessage("");
+        }}
         initialTab={authModalTab}
+        noticeMessage={authNoticeMessage}
       />
     </div>
   );

@@ -65,3 +65,4 @@ Trang web học liệu số tương tác, quản lý tiến trình học tập c
 
 - Các file biến môi trường (`.env`, `.env.local`) đã được đưa vào `.gitignore` để tránh rò rỉ khóa bảo mật khi đưa lên GitHub công khai.
 - Chỉ commit `.env.example` với các giá trị mẫu để người triển khai dễ dàng cấu hình.
+
