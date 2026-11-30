@@ -8,6 +8,7 @@ import AuthModal from "../components/common/AuthModal";
 import UserAvatarMenu from "../components/common/UserAvatarMenu";
 import ComponentEditorModal from "../components/common/ComponentEditorModal";
 import GoogleSitesLiveToolbar from "../components/common/GoogleSitesLiveToolbar";
+import { FormattedText } from "../utils/richTextUtils";
 import { DEFAULT_TABS_CONFIG, DEFAULT_MAIN_TABS, getEmbedYoutubeUrl, getEmbedUrl } from "../data/lessonsData";
 import {
   Lock,
@@ -35,8 +36,10 @@ import {
   Home,
   Crown,
   Scroll,
-  Landmark
+  Landmark,
+  Box
 } from "lucide-react";
+import Model3DViewer from "../components/common/Model3DViewer";
 import { getFontFamilyCss } from "../data/fontsData";
 import { getSafeMediaUrl, detectMediaType } from "../utils/mediaUtils";
 
@@ -871,16 +874,16 @@ export default function LandingPage() {
                     </div>
 
                     {/* Đoạn Thư Pháp Giới Thiệu Chuyên Đề */}
-                    <p
-                      className="leading-[1.75] text-justify transition-all duration-300 drop-shadow-[0_1px_1px_rgba(255,255,255,0.7)]"
+                    <FormattedText
+                      as="div"
+                      text={siteData.welcomeDescription}
+                      className="leading-[1.75] text-justify transition-all duration-300 drop-shadow-[0_1px_1px_rgba(255,255,255,0.7)] whitespace-pre-line"
                       style={{
                         fontFamily: getFontFamilyCss(siteData.descFont),
                         fontSize: siteData.descSize || "24px",
                         color: siteData.descColor || "#0F2942"
                       }}
-                    >
-                      {siteData.welcomeDescription}
-                    </p>
+                    />
 
                     {/* Nút cuộn tiếp xuống phần các chuyên đề */}
                     <div className="mt-8 flex justify-center md:justify-start">
@@ -1342,9 +1345,11 @@ export default function LandingPage() {
                                   {block.title}
                                 </h3>
                               </div>
-                              <p className="text-sm text-amber-900 leading-relaxed font-medium">
-                                {block.content}
-                              </p>
+                              <FormattedText
+                                as="div"
+                                text={block.content}
+                                className="text-sm text-amber-900 leading-relaxed font-medium whitespace-pre-line"
+                              />
                             </div>
                           </div>
                         )}
@@ -1353,9 +1358,11 @@ export default function LandingPage() {
                         {block.type === "quote" && (
                           <div className="relative bg-white/95 backdrop-blur-sm rounded-2xl p-8 sm:p-10 shadow-lg hover:shadow-xl border border-stone-200/90 text-center max-w-4xl mx-auto transition-all">
                             <Quote className="w-10 h-10 text-amber-500 mx-auto mb-3 opacity-60" />
-                            <p className="font-serif italic text-xl sm:text-2xl text-[#0F2942] leading-relaxed">
-                              "{block.quote}"
-                            </p>
+                            <FormattedText
+                              as="div"
+                              text={block.quote}
+                              className="font-serif italic text-xl sm:text-2xl text-[#0F2942] leading-relaxed whitespace-pre-line"
+                            />
                             <div className="w-20 h-1 bg-gradient-to-r from-transparent via-[#8B1A1A] to-transparent mx-auto my-4" />
                             <span className="text-xs font-bold uppercase tracking-widest text-gray-500 block">
                               {block.author}
@@ -1690,16 +1697,16 @@ export default function LandingPage() {
                     {block.title}
                   </h3>
                 )}
-                <div
+                <FormattedText
+                  as="div"
+                  text={block.content}
                   className="text-sm sm:text-base leading-relaxed text-stone-800 text-justify whitespace-pre-line"
                   style={{
                     fontFamily: getFontFamilyCss(block.descFont || block.fontFamily || tabTypo?.descFont),
                     fontSize: block.fontSize || tabTypo?.descSize || "16px",
                     color: block.textColor || tabTypo?.descColor || "#1E293B"
                   }}
-                >
-                  {block.content}
-                </div>
+                />
               </div>
             );
           }
@@ -1808,16 +1815,16 @@ export default function LandingPage() {
                         {block.title}
                       </h4>
                     )}
-                    <p
+                    <FormattedText
+                      as="div"
+                      text={block.content}
                       className="text-sm leading-relaxed text-stone-700 text-justify whitespace-pre-line"
                       style={{
                         fontFamily: getFontFamilyCss(block.descFont || tabTypo?.descFont),
                         fontSize: block.fontSize || tabTypo?.descSize || "16px",
                         color: block.textColor || tabTypo?.descColor || "#334155"
                       }}
-                    >
-                      {block.content}
-                    </p>
+                    />
                   </div>
                 </div>
               </div>
@@ -1838,9 +1845,11 @@ export default function LandingPage() {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs sm:text-sm text-stone-700 leading-relaxed text-justify whitespace-pre-line">
-                    {block.col1?.content}
-                  </p>
+                  <FormattedText
+                    as="div"
+                    text={block.col1?.content}
+                    className="text-xs sm:text-sm text-stone-700 leading-relaxed text-justify whitespace-pre-line"
+                  />
                 </div>
 
                 <div className="p-5 rounded-2xl bg-blue-50/70 border border-blue-200/80 shadow-sm space-y-2">
@@ -1854,9 +1863,11 @@ export default function LandingPage() {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs sm:text-sm text-stone-700 leading-relaxed text-justify whitespace-pre-line">
-                    {block.col2?.content}
-                  </p>
+                  <FormattedText
+                    as="div"
+                    text={block.col2?.content}
+                    className="text-xs sm:text-sm text-stone-700 leading-relaxed text-justify whitespace-pre-line"
+                  />
                 </div>
               </div>
             );
@@ -1889,16 +1900,16 @@ export default function LandingPage() {
                     {block.title || "Ghi Chú Trọng Tâm"}
                   </h4>
                 </div>
-                <p
+                <FormattedText
+                  as="div"
+                  text={block.content}
                   className="text-xs sm:text-sm leading-relaxed italic whitespace-pre-line pl-6"
                   style={{
                     fontFamily: getFontFamilyCss(block.fontFamily || block.descFont || "serif"),
                     color: block.textColor || "#1E293B",
                     fontSize: block.fontSize || "14px"
                   }}
-                >
-                  “{block.content}”
-                </p>
+                />
               </div>
             );
           }
@@ -2005,6 +2016,38 @@ export default function LandingPage() {
                     </div>
                   )}
                 </div>
+              </div>
+            );
+          }
+
+          if (block.type === "model3d") {
+            return (
+              <div key={block.id || bIdx} className="my-6 space-y-3">
+                <div className="flex items-center gap-2.5 border-b border-stone-200 pb-2">
+                  <span className="w-8 h-8 rounded-xl bg-cyan-100 text-cyan-800 flex items-center justify-center shadow-sm shrink-0">
+                    <Box className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <h4
+                      className="font-bold text-base sm:text-lg uppercase"
+                      style={{
+                        fontFamily: getFontFamilyCss(tabTypo?.headingFont),
+                        color: tabTypo?.headingColor || "#8B1A1A"
+                      }}
+                    >
+                      {block.title || "Mô Hình 3D Hiện Vật & Di Tích"}
+                    </h4>
+                    {block.description && (
+                      <p className="text-xs text-stone-600 mt-0.5">{block.description}</p>
+                    )}
+                  </div>
+                </div>
+
+                <Model3DViewer
+                  models={block.models || []}
+                  sizePreset={block.sizePreset || "medium"}
+                  allowCompare={block.allowCompare !== false}
+                />
               </div>
             );
           }
@@ -2271,16 +2314,16 @@ export default function LandingPage() {
                               <span className="text-xs font-bold uppercase tracking-wider text-[#8B1A1A] block">
                                 Khái Quát Ý Nghĩa Canh Tân & Đổi Mới
                               </span>
-                              <p
-                                className="leading-relaxed text-justify"
+                              <FormattedText
+                                as="div"
+                                text={currentReform.summary}
+                                className="leading-relaxed text-justify whitespace-pre-line"
                                 style={{
                                   fontFamily: getFontFamilyCss(tabTypo.descFont),
                                   fontSize: tabTypo.descSize || "17px",
                                   color: tabTypo.descColor || "#1E293B"
                                 }}
-                              >
-                                {currentReform.summary}
-                              </p>
+                              />
                             </div>
                           </div>
                         )}
@@ -2414,16 +2457,16 @@ export default function LandingPage() {
 
                           <div className="w-20 h-1 bg-gradient-to-r from-amber-400 via-[#8B1A1A] to-amber-400 rounded-full" />
 
-                          <p
-                            className="leading-relaxed text-justify transition-all"
+                          <FormattedText
+                            as="div"
+                            text={currentReform.summary}
+                            className="leading-relaxed text-justify transition-all whitespace-pre-line"
                             style={{
                               fontFamily: getFontFamilyCss(tabTypo.descFont),
                               fontSize: tabTypo.descSize || "18px",
                               color: tabTypo.descColor || "#1E293B"
                             }}
-                          >
-                            {currentReform.summary}
-                          </p>
+                          />
                         </div>
                       </div>
                     </div>

@@ -73,7 +73,14 @@ import {
   Send,
   PieChart,
   Settings,
-  AlertCircle
+  AlertCircle,
+  Lightbulb,
+  MousePointerClick,
+  LayoutPanelLeft,
+  Columns2,
+  MessageSquareQuote,
+  Info,
+  Box
 } from "lucide-react";
 import {
   BarChart,
@@ -89,6 +96,11 @@ import { AVAILABLE_FONTS, getFontFamilyCss, getFontDisplayName } from "../data/f
 import FontPickerDropdown from "../components/common/FontPickerDropdown";
 import InlineTypographyToolbar from "../components/common/InlineTypographyToolbar";
 import MediaUploadPicker from "../components/common/MediaUploadPicker";
+import UiTooltip from "../components/common/Tooltip";
+import TextFormatContextMenu from "../components/common/TextFormatContextMenu";
+import { RichTextContextEditor, ContextEditableInput } from "../components/common/RichTextContextEditor";
+import Model3DBlockEditor from "../components/common/Model3DBlockEditor";
+import { FormattedText, stripRichHtml } from "../utils/richTextUtils";
 import { convertGoogleDriveUrl, getSafeMediaUrl } from "../utils/mediaUtils";
 
 export default function TeacherDashboard({ onExitToSite, initialTab }) {
@@ -289,6 +301,13 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
   // State ngăn kéo tinh chỉnh Phông chữ & Cấu trúc phân mục riêng của Tab Chuyên đề
   const [showTopicTypography, setShowTopicTypography] = useState(false);
   const [showTopicStructure, setShowTopicStructure] = useState(false);
+
+  // State mở nhanh Menu Định dạng (Font/Cỡ/Màu) bằng nút icon trên từng khối
+  const [blockTypoMenu, setBlockTypoMenu] = useState(null);
+
+  // State thu gọn / mở rộng từng khối để giáo viên dễ theo dõi & thanh chèn (+) dưới mỗi khối
+  const [collapsedBlockIds, setCollapsedBlockIds] = useState({});
+  const [insertAfterMenuKey, setInsertAfterMenuKey] = useState(null);
 
   // State cho Modal Tạo Tab Cấp 1 Mới
   const [showAddMainTabModal, setShowAddMainTabModal] = useState(false);
@@ -1431,35 +1450,6 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
         {activeTab === "cms" && (
           <div key="tab-cms" className="space-y-6 animate-page-enter">
             
-            {/* Header chỉ dẫn CMS */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-stone-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div>
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#8B1A1A] bg-red-50 border border-red-200 px-3 py-1 rounded-full">
-                  Bộ Công Cụ Google Sites Builder
-                </span>
-                <h1 className="font-montserrat font-black text-2xl text-[#0F2942] uppercase mt-2">
-                  Tùy Chỉnh Toàn Diện Giao Diện & Nội Dung Bài Học
-                </h1>
-                <p className="text-sm text-gray-600 mt-1 max-w-3xl leading-relaxed">
-                  Thầy cô có thể thay đổi logo, ảnh bìa, tiêu đề, phông chữ, danh sách bài học và thêm/xóa/đổi thứ tự các khối component (thông báo, video YouTube, hỏi đáp, tài liệu tải về) giống hệt cách vận hành của Google Sites. Mọi thay đổi được lưu tự động theo thời gian thực.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 self-end md:self-auto">
-                <button
-                  onClick={() => {
-                    if (confirm("Thầy cô có chắc chắn muốn khôi phục toàn bộ nội dung về mặc định ban đầu không?")) {
-                      resetSiteData();
-                    }
-                  }}
-                  className="px-3.5 py-2 rounded-lg border border-stone-300 hover:bg-stone-100 text-stone-700 text-xs font-bold flex items-center gap-1.5 transition"
-                >
-                  <RotateCcw className="w-4 h-4 text-gray-500" />
-                  <span>Khôi Phục Gốc</span>
-                </button>
-              </div>
-            </div>
-
             {/* ================= TÍNH TOÁN DỮ LIỆU TAB ĐANG ĐƯỢC CHỌN ================= */}
             {(() => {
               const mainTabsList = siteData?.mainTabs || DEFAULT_MAIN_TABS;
@@ -1584,69 +1574,133 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
 
               return (
                 <div className="space-y-6">
-                  {/* ================= THANH TỔNG ĐIỀU HƯỚNG CÁC TAB CẤP 1 ================= */}
-                  <div className="bg-gradient-to-r from-[#0F2942] to-[#1E3A5F] p-4 rounded-2xl shadow-lg border border-white/10 text-white">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-amber-400 text-[#0F2942] flex items-center justify-center font-black text-sm shadow">
-                          📑
+                  {/* ================= KHỐI STUDIO HEADER & ĐIỀU HƯỚNG CHUYÊN ĐỀ CẤP 1 ================= */}
+                  <div className="bg-white rounded-2xl shadow-sm border border-stone-200/90 overflow-visible">
+                    {/* Hàng 1: Studio Workspace Bar gọn nhẹ */}
+                    <div className="px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-stone-50 via-white to-amber-50/40 rounded-t-2xl">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8B1A1A] to-[#6E1414] text-amber-300 flex items-center justify-center shadow-sm shrink-0">
+                          <Layers className="w-4 h-4" />
                         </div>
-                        <div>
-                          <h2 className="font-montserrat font-bold text-sm sm:text-base uppercase tracking-wide text-white">
-                            Hệ Thống Tab Chuyên Đề & Trang Con (Cấp 1)
-                          </h2>
-                          <p className="text-[11px] text-amber-200/80">
-                            Chọn Tab để biên soạn nội dung, tùy biến phông chữ, màu sắc và quản lý cấu trúc phân mục con riêng biệt.
-                          </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h1 className="font-montserrat font-black text-base sm:text-lg text-[#0F2942] uppercase tracking-wide">
+                            Biên Soạn Bài Học
+                          </h1>
+                          <UiTooltip content="Chọn Chuyên đề bên dưới để sửa nội dung, ảnh bìa. Bôi đen chữ bất kỳ rồi chuột phải để đổi font, cỡ chữ hoặc màu sắc.">
+                            <span
+                              tabIndex={0}
+                              className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-stone-100 hover:bg-amber-100 text-stone-500 hover:text-[#8B1A1A] transition cursor-help"
+                            >
+                              <Info className="w-3.5 h-3.5" />
+                            </span>
+                          </UiTooltip>
+                          <UiTooltip content="Mọi thay đổi được lưu tự động và đồng bộ lên Supabase Cloud">
+                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1.5 cursor-default">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                              <span className="hidden sm:inline">Lưu tự động</span>
+                            </span>
+                          </UiTooltip>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setShowAddMainTabModal(true)}
-                          className="px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0F2942] text-xs font-black flex items-center gap-1.5 shadow transition"
-                        >
-                          <Plus className="w-4 h-4" />
-                          <span>+ Tạo Tab Mới</span>
-                        </button>
+                      {/* Nút hành động icon-first */}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <UiTooltip content="Mở xem trước giao diện thực tế mà học sinh đang nhìn thấy">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveMainTabId(currentMainTab.id);
+                              onExitToSite();
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0F2942] text-xs font-black flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-4 h-4 text-[#0F2942]" />
+                            <span>Xem thử</span>
+                          </button>
+                        </UiTooltip>
+
+                        <UiTooltip align="right" content="Khôi phục toàn bộ nội dung bài học về dữ liệu gốc ban đầu">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (confirm("Thầy cô có chắc chắn muốn khôi phục toàn bộ nội dung về mặc định ban đầu không?")) {
+                                resetSiteData();
+                              }
+                            }}
+                            aria-label="Khôi phục gốc"
+                            className="p-2 rounded-xl border border-stone-300 hover:bg-stone-100 text-stone-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <RotateCcw className="w-4 h-4 text-stone-500" />
+                            <span className="hidden md:inline">Khôi phục gốc</span>
+                          </button>
+                        </UiTooltip>
                       </div>
                     </div>
 
-                    {/* Danh sách các nút Tab chính */}
-                    <div className="flex items-center gap-2 overflow-x-auto pt-3 scrollbar-thin">
-                      {mainTabsList.map((tab) => {
-                        const isActive = selectedMainTabId === tab.id;
-                        let TabIcon = Home;
-                        if (tab.icon === "crown") TabIcon = Crown;
-                        else if (tab.icon === "scroll") TabIcon = Scroll;
-                        else if (tab.icon === "landmark") TabIcon = Landmark;
+                    {/* Hàng 2: Thanh Tab Chuyên Đề Cấp 1 */}
+                    <div className="px-4 py-2.5 bg-[#0F2942] border-t border-stone-200/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-b-2xl">
+                      <div className="flex items-center gap-2 overflow-x-auto py-0.5 scrollbar-thin">
+                        <UiTooltip content="Chọn Trang chủ hoặc Chuyên đề lịch sử để biên soạn">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 mr-1 shrink-0 flex items-center gap-1.5 cursor-help">
+                            <BookOpen className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Chuyên đề:</span>
+                          </span>
+                        </UiTooltip>
 
-                        return (
-                          <button
-                            key={tab.id}
-                            onClick={() => {
-                              setSelectedMainTabId(tab.id);
-                              if (tab.id === "home") {
-                                setCmsSection("brand");
-                              } else {
-                                setTopicSubSection("overview");
-                              }
-                            }}
-                            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-montserrat text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shadow-sm ${
-                              isActive
-                                ? "bg-amber-400 text-[#0F2942] ring-2 ring-amber-300 shadow-md scale-105"
-                                : "bg-white/10 hover:bg-white/20 text-white border border-white/10"
-                            }`}
-                          >
-                            <TabIcon className="w-4 h-4" />
-                            <span>{tab.title}</span>
-                            {tab.visible === false && (
-                              <span className="w-2 h-2 rounded-full bg-red-400 ml-1" title="Đang ẩn trên trang học sinh" />
-                            )}
-                          </button>
-                        );
-                      })}
+                        {mainTabsList.map((tab) => {
+                          const isActive = selectedMainTabId === tab.id;
+                          let TabIcon = Home;
+                          if (tab.icon === "crown") TabIcon = Crown;
+                          else if (tab.icon === "scroll") TabIcon = Scroll;
+                          else if (tab.icon === "landmark") TabIcon = Landmark;
+
+                          const tabReform = (siteData?.reformsList || []).find((r) => r && (r.id === tab.reformId || r.id === tab.id));
+                          const periodTag = tabReform?.period;
+
+                          return (
+                            <button
+                              key={tab.id}
+                              onClick={() => {
+                                setSelectedMainTabId(tab.id);
+                                if (tab.id === "home") {
+                                  setCmsSection("brand");
+                                } else {
+                                  setTopicSubSection("overview");
+                                }
+                              }}
+                              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl font-montserrat text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer ${
+                                isActive
+                                  ? "bg-amber-400 text-[#0F2942] font-black shadow-md ring-2 ring-amber-300/80"
+                                  : "bg-white/10 hover:bg-white/20 text-white/90 hover:text-white border border-white/10"
+                              }`}
+                            >
+                              <TabIcon className={`w-3.5 h-3.5 ${isActive ? "text-[#0F2942]" : "text-amber-300"}`} />
+                              <span>{tab.title}</span>
+                              {periodTag && (
+                                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-sans font-semibold lowercase ${
+                                  isActive ? "bg-amber-600/25 text-[#0F2942]" : "bg-white/15 text-amber-200"
+                                }`}>
+                                  {periodTag.replace("Thế kỷ ", "TK ")}
+                                </span>
+                              )}
+                              {tab.visible === false && (
+                                <span className="w-2 h-2 rounded-full bg-red-400 ml-0.5" title="Đang ẩn trên trang học sinh" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <UiTooltip content="Tạo thêm tab chuyên đề bài học mới">
+                        <button
+                          type="button"
+                          onClick={() => setShowAddMainTabModal(true)}
+                          className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-300 border border-dashed border-amber-300/40 hover:border-amber-300 text-xs font-bold flex items-center gap-1.5 transition-colors shrink-0 self-start sm:self-auto cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Tạo tab</span>
+                        </button>
+                      </UiTooltip>
                     </div>
                   </div>
 
@@ -1752,20 +1806,22 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                     )}
                                   </button>
 
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setEditingSubTabId(sec.id);
-                                      setEditingSubTabLabel(sec.label || displayLabel);
-                                    }}
-                                    className={`pr-2 pl-0.5 py-2 opacity-50 group-hover/subtab:opacity-100 hover:scale-110 transition cursor-pointer ${
-                                      isActive ? "text-amber-200 hover:text-white" : "text-stone-400 hover:text-[#8B1A1A]"
-                                    }`}
-                                    title={`Đổi tên phân mục "${sec.label}"`}
-                                  >
-                                    <Edit3 className="w-3 h-3" />
-                                  </button>
+                                  <UiTooltip content={`Đổi tên "${sec.label || displayLabel}"`}>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setEditingSubTabId(sec.id);
+                                        setEditingSubTabLabel(sec.label || displayLabel);
+                                      }}
+                                      aria-label={`Đổi tên ${sec.label || displayLabel}`}
+                                      className={`pr-2 pl-0.5 py-2 opacity-40 group-hover/subtab:opacity-100 transition-opacity cursor-pointer ${
+                                        isActive ? "text-amber-200 hover:text-white" : "text-stone-400 hover:text-[#8B1A1A]"
+                                      }`}
+                                    >
+                                      <Edit3 className="w-3 h-3" />
+                                    </button>
+                                  </UiTooltip>
                                 </div>
                               );
                             })}
@@ -1773,54 +1829,37 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
 
                           {/* 2 Nút Tinh Chỉnh Nhanh Bên Phải */}
                           <div className="flex items-center gap-1.5 shrink-0 border-t lg:border-t-0 pt-2 lg:pt-0 border-stone-200">
-                            {/* Sub-tab 6: Phông Chữ & Màu Sắc Tab Home */}
-                            <button
-                              onClick={() => setCmsSection("typography")}
-                              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border ${
-                                cmsSection === "typography"
-                                  ? "bg-amber-400 text-[#0F2942] border-amber-500 shadow-md ring-2 ring-amber-300"
-                                  : "bg-white text-amber-900 hover:bg-amber-50 border-amber-200"
-                              }`}
-                              title="Tùy biến phông chữ, cỡ chữ và màu sắc toàn trang"
-                            >
-                              <Type className="w-3.5 h-3.5 text-amber-700" />
-                              <span>🎨 Phông Chữ</span>
-                            </button>
+                            <UiTooltip content="Chọn màu nền Trang Chủ (Mẹo: Bôi đen chữ + chuột phải để đổi font, cỡ & màu chữ)">
+                              <label className="px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border bg-white text-stone-700 hover:bg-amber-50 border-stone-200">
+                                <span
+                                  className="w-3.5 h-3.5 rounded-full border border-stone-300 shrink-0"
+                                  style={{ backgroundColor: siteData.pageBgColor || "#F7F3E8" }}
+                                />
+                                <span>Màu nền</span>
+                                <input
+                                  type="color"
+                                  value={siteData.pageBgColor || "#F7F3E8"}
+                                  onChange={(e) => updateSiteData({ pageBgColor: e.target.value })}
+                                  className="sr-only"
+                                />
+                              </label>
+                            </UiTooltip>
 
-                            {/* Sub-tab 7: Quản Lý Cấu Trúc Các Tab & Phân Mục Con */}
-                            <button
-                              type="button"
-                              onClick={() => setCmsSection("tabs-manager")}
-                              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow-xs cursor-pointer border ${
-                                cmsSection === "tabs-manager"
-                                  ? "bg-[#0F2942] text-white border-[#0F2942] shadow-md ring-2 ring-[#0F2942]/30"
-                                  : "bg-white text-stone-700 hover:bg-stone-200 border-stone-200"
-                              }`}
-                              title="Sắp xếp thứ tự và ẩn/hiện các phân mục"
-                            >
-                              <Sliders className="w-3.5 h-3.5 text-amber-500" />
-                              <span>⚙️ Cấu Trúc</span>
-                            </button>
+                            <UiTooltip content="Sắp xếp thứ tự và bật/tắt hiển thị các mục trên Trang Chủ">
+                              <button
+                                type="button"
+                                onClick={() => setCmsSection("tabs-manager")}
+                                className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border ${
+                                  cmsSection === "tabs-manager"
+                                    ? "bg-[#0F2942] text-white border-[#0F2942] shadow-sm font-black"
+                                    : "bg-white text-stone-700 hover:bg-stone-100 border-stone-200"
+                                }`}
+                              >
+                                <Sliders className="w-3.5 h-3.5 text-amber-500" />
+                                <span>Cấu trúc</span>
+                              </button>
+                            </UiTooltip>
                           </div>
-                        </div>
-
-                        {/* Thanh Gợi Ý Sư Phạm & Hướng Dẫn Nhanh 1 Chạm Cho Giáo Viên */}
-                        <div className="flex items-center justify-between px-3.5 py-1.5 bg-stone-50/90 rounded-xl border border-stone-200/80 text-xs text-stone-600">
-                          <div className="flex items-center gap-2 truncate">
-                            <span className="w-2 h-2 rounded-full bg-[#8B1A1A] shrink-0" />
-                            <span className="truncate">
-                              {cmsSection === "brand" && "Mục 1: Tùy biến biểu trưng Đại Việt, logo trường và tên hệ thống."}
-                              {cmsSection === "banner" && "Mục 2: Banner Hero Trang Chủ • Tải ảnh nền từ máy, link Google Drive hoặc kéo cắt ảnh vừa khung."}
-                              {cmsSection === "intro" && "Mục 3: Lời mở đầu chủ đề cải cách Đại Việt, mục tiêu học tập và danh ngôn dẫn dắt."}
-                              {cmsSection === "reforms" && `Mục 4: Danh mục 3 cuộc cải cách (${siteData.reformsList.length} chuyên đề) • Bấm vào thẻ để chỉnh ảnh đại diện, video và banner.`}
-                              {cmsSection === "blocks" && `Mục 5: Khối thành phần mở rộng (${siteData.customBlocks?.length || 0} khối) • Thông báo giáo viên, trích dẫn, video.`}
-                              {cmsSection === "typography" && "Phông Chữ & Màu Sắc • Chọn phông chữ tiếng Việt đẹp mắt và màu sắc Đại Việt."}
-                              {cmsSection === "tabs-manager" && "Cấu Trúc • Bật/tắt hiển thị hoặc sắp xếp thứ tự các Tab & phân mục."}
-                            </span>
-                          </div>
-                          <span className="text-[11px] text-stone-400 hidden sm:inline shrink-0 pl-2">
-                            💡 Bấm biểu tượng ✏️ trên từng nút để đổi tên nhanh
-                          </span>
                         </div>
                       </div>
                     </div>
@@ -1969,12 +2008,13 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                     </div>
                   </div>
 
-                  {/* Cột phải: Xem trước Logo và Header */}
-                  <div className="bg-stone-50 rounded-xl p-5 border border-stone-200 flex flex-col items-center justify-center text-center">
-                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">
-                      Xem Trước Logo Thực Tế
+                  {/* Cột phải: Xem trước Logo và Header (Vùng Demo Hiển Thị) */}
+                  <div className="bg-emerald-50/45 rounded-2xl p-5 border-2 border-dashed border-emerald-400/75 flex flex-col items-center justify-center text-center">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-700 text-white text-[10px] font-bold uppercase tracking-wider mb-3 shadow-xs">
+                      <Eye className="w-3 h-3" />
+                      <span>Xem Trước Hiển Thị (Demo)</span>
                     </span>
-                    <div className="w-44 h-44 bg-white rounded-xl p-3 shadow-md border border-stone-300 flex items-center justify-center overflow-hidden mb-3">
+                    <div className="w-44 h-44 bg-white rounded-xl p-3 shadow-md border border-emerald-200 flex items-center justify-center overflow-hidden mb-3">
                       <DaiVietLogo className="w-full h-full" customSrc={siteData.logoUrl} />
                     </div>
                     <div className="w-full bg-[#8B1A1A] p-2.5 rounded-lg text-white flex items-center justify-center gap-2 shadow">
@@ -1985,8 +2025,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                         {siteData.projectTitle}
                       </span>
                     </div>
-                    <span className="text-[11px] text-green-700 font-medium mt-2">
-                      ✓ Đã fix 100% hiển thị chuẩn trên mọi trình duyệt
+                    <span className="text-[11px] text-emerald-800 font-semibold mt-2.5">
+                      Bản xem trước tự động đồng bộ theo thông tin bên trái
                     </span>
                   </div>
                 </div>
@@ -2103,16 +2143,19 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                     />
                   </div>
 
-                  {/* Preview Banner */}
-                  <div className="rounded-xl overflow-hidden border border-stone-300 shadow-inner bg-stone-100">
-                    <div className="bg-stone-200 px-4 py-2 text-xs font-bold text-gray-600 flex items-center justify-between">
-                      <span>Xem trước khung nhìn Banner</span>
-                      <span className="text-[11px] text-gray-500">Tự động co giãn theo màn hình</span>
+                  {/* Preview Banner (Vùng Demo Hiển Thị) */}
+                  <div className="rounded-2xl overflow-hidden border-2 border-dashed border-emerald-400/80 bg-emerald-50/45 p-2.5 space-y-2">
+                    <div className="px-1.5 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-bold uppercase tracking-wider">
+                        <Eye className="w-3 h-3" />
+                        <span>Xem Trước Banner (Demo)</span>
+                      </span>
+                      <span className="text-[11px] text-emerald-800 font-medium">Tự động co giãn theo màn hình</span>
                     </div>
                     <img
                       src={siteData.heroBannerUrl}
                       alt="Banner Preview"
-                      className="w-full max-h-72 object-cover object-center"
+                      className="w-full max-h-72 object-cover object-center rounded-xl border border-emerald-200 shadow-sm"
                       onError={(e) => {
                         e.target.src = "/images/banner-bia.jpg";
                       }}
@@ -2148,157 +2191,86 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                       <Edit3 className="w-3.5 h-3.5 text-[#8B1A1A]" />
                       <span>Đổi Tên Sub-tab</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setCmsSection("typography")}
-                      className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs rounded-lg flex items-center gap-1.5 shadow self-start sm:self-auto transition cursor-pointer"
-                    >
-                      <Type className="w-3.5 h-3.5" />
-                      <span>Mở Bảng Phông Chữ Nâng Cao</span>
-                    </button>
                   </div>
                 </div>
 
                 <div className="space-y-5">
                   {/* Tiêu đề chính */}
                   <div>
-                    <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
-                      Tiêu đề chính (Main Heading)
-                    </label>
-                    <input
-                      type="text"
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-bold uppercase text-gray-700">
+                        Tiêu đề chính (Main Heading)
+                      </label>
+                      <UiTooltip content="Chuột phải vào ô tiêu đề để đổi Phông chữ, Cỡ chữ & Màu sắc">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-stone-400 hover:text-[#8B1A1A] cursor-help">
+                          <MousePointerClick className="w-3 h-3" />
+                          <span>Chuột phải sửa Font/Cỡ/Màu</span>
+                        </span>
+                      </UiTooltip>
+                    </div>
+                    <ContextEditableInput
                       value={siteData.mainHeading}
                       onChange={(e) => updateSiteData({ mainHeading: e.target.value })}
                       className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 font-bold text-lg text-[#8B1A1A] uppercase focus:outline-none focus:border-[#8B1A1A]"
-                      style={{
-                        fontFamily: getFontFamilyCss(siteData.headingFont),
-                        color: siteData.headingColor || "#8B1A1A"
-                      }}
+                      fontValue={siteData.headingFont || "montserrat"}
+                      sizeValue={siteData.headingSize || "28px"}
+                      colorValue={siteData.headingColor || "#8B1A1A"}
+                      onFontChange={(fontId) => updateSiteData({ headingFont: fontId })}
+                      onSizeChange={(sz) => updateSiteData({ headingSize: sz })}
+                      onColorChange={(c) => updateSiteData({ headingColor: c })}
+                      sizeOptions={["20px", "24px", "28px", "32px", "36px", "42px"]}
                     />
-                  </div>
-
-                  {/* Cấu hình phông chữ, cỡ chữ & màu sắc tiêu đề */}
-                  <div className="p-4 bg-stone-50 rounded-xl border border-stone-200 space-y-3">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#8B1A1A] block">
-                      Cấu Hình Phông & Màu Tiêu Đề
-                    </span>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">Kiểu phông chữ</label>
-                        <FontPickerDropdown
-                          value={siteData.headingFont || "montserrat"}
-                          onChange={(fontId) => updateSiteData({ headingFont: fontId })}
-                          onHover={(fontId) => setHoveredHeadingFont(fontId)}
-                          placeholder="Chọn phông tiêu đề..."
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">Cỡ chữ (Font Size)</label>
-                        <select
-                          value={siteData.headingSize || "28px"}
-                          onChange={(e) => updateSiteData({ headingSize: e.target.value })}
-                          className="w-full px-3 py-2 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A] bg-white"
-                        >
-                          <option value="20px">20px (Nhỏ gọn)</option>
-                          <option value="24px">24px (Vừa vặn)</option>
-                          <option value="28px">28px (Tiêu chuẩn)</option>
-                          <option value="32px">32px (Nổi bật)</option>
-                          <option value="36px">36px (Khổ lớn)</option>
-                          <option value="42px">42px (Rất lớn)</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">Màu sắc tiêu đề</label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="color"
-                            value={siteData.headingColor || "#8B1A1A"}
-                            onChange={(e) => updateSiteData({ headingColor: e.target.value })}
-                            className="w-9 h-9 rounded cursor-pointer border border-gray-300 p-0.5"
-                          />
-                          <span className="text-xs font-mono text-gray-600 font-bold">{siteData.headingColor || "#8B1A1A"}</span>
-                        </div>
-                      </div>
-                    </div>
                   </div>
 
                   {/* Lời chào mừng */}
                   <div>
-                    <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
-                      Nội dung Lời Chào Mừng & Giới thiệu Chuyên đề
-                    </label>
-                    <textarea
-                      rows="4"
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-bold uppercase text-gray-700">
+                        Nội dung Lời Chào Mừng & Giới thiệu Chuyên đề
+                      </label>
+                      <UiTooltip content="Bôi đen đoạn text bất kỳ rồi chuột phải để đổi Phông, Cỡ chữ & Màu sắc">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-stone-400 hover:text-[#8B1A1A] cursor-help">
+                          <MousePointerClick className="w-3 h-3" />
+                          <span>Bôi đen + chuột phải</span>
+                        </span>
+                      </UiTooltip>
+                    </div>
+                    <RichTextContextEditor
+                      rows={4}
                       value={siteData.welcomeDescription}
-                      onChange={(e) => updateSiteData({ welcomeDescription: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm leading-relaxed focus:outline-none focus:border-[#8B1A1A]"
+                      onChange={(val) => updateSiteData({ welcomeDescription: val })}
+                      placeholder="Nhập lời chào mừng và giới thiệu chuyên đề..."
+                      className="text-sm"
+                      style={{
+                        fontFamily: getFontFamilyCss(siteData.descFont),
+                        fontSize: siteData.descSize || "20px",
+                        color: siteData.descColor || "#0F2942"
+                      }}
+                      blockFont={siteData.descFont || "lobster"}
+                      blockSize={siteData.descSize || "24px"}
+                      blockColor={siteData.descColor || "#0F2942"}
+                      onBlockFontChange={(fontId) => updateSiteData({ descFont: fontId })}
+                      onBlockSizeChange={(sz) => updateSiteData({ descSize: sz })}
+                      onBlockColorChange={(c) => updateSiteData({ descColor: c })}
+                      sizeOptions={["16px", "18px", "20px", "22px", "24px", "26px"]}
                     />
                   </div>
 
-                  {/* Cấu hình phông chữ, cỡ chữ & màu sắc lời chào */}
-                  <div className="p-4 bg-stone-50 rounded-xl border border-stone-200 space-y-3">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#0F2942] block">
-                      Cấu Hình Phông & Màu Lời Chào
-                    </span>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">Kiểu phông chữ</label>
-                        <FontPickerDropdown
-                          value={siteData.descFont || "lobster"}
-                          onChange={(fontId) => updateSiteData({ descFont: fontId })}
-                          onHover={(fontId) => setHoveredDescFont(fontId)}
-                          placeholder="Chọn phông lời chào..."
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">Cỡ chữ (Font Size)</label>
-                        <select
-                          value={siteData.descSize || "24px"}
-                          onChange={(e) => updateSiteData({ descSize: e.target.value })}
-                          className="w-full px-3 py-2 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#0F2942] bg-white"
-                        >
-                          <option value="16px">16px (Nhỏ)</option>
-                          <option value="18px">18px (Vừa)</option>
-                          <option value="20px">20px (Dễ đọc)</option>
-                          <option value="22px">22px (Khá lớn)</option>
-                          <option value="24px">24px (Tiêu chuẩn Thư pháp)</option>
-                          <option value="26px">26px (Nổi bật)</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">Màu sắc lời chào</label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="color"
-                            value={siteData.descColor || "#0F2942"}
-                            onChange={(e) => updateSiteData({ descColor: e.target.value })}
-                            className="w-9 h-9 rounded cursor-pointer border border-gray-300 p-0.5"
-                          />
-                          <span className="text-xs font-mono text-gray-600 font-bold">{siteData.descColor || "#0F2942"}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Preview trực tiếp khối giới thiệu */}
-                  <div
-                    className="p-6 rounded-xl border border-stone-300 transition-colors"
-                    style={{ backgroundColor: siteData.pageBgColor || "#F7F3E8" }}
-                  >
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">
-                        Xem Trước Khối Giới Thiệu (Live Preview):
+                  {/* Preview trực tiếp khối giới thiệu (Vùng Demo Hiển Thị) */}
+                  <div className="p-3.5 rounded-2xl bg-emerald-50/45 border-2 border-dashed border-emerald-400/75 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-700 text-white text-[10px] font-bold uppercase tracking-wider">
+                        <Eye className="w-3 h-3" />
+                        <span>Xem Trước Khối Giới Thiệu (Demo)</span>
                       </span>
-                      <span className="text-[10px] text-green-700 bg-green-100 px-2 py-0.5 rounded font-bold">
-                        Đang Cập Nhật Tức Thời
+                      <span className="text-[11px] text-emerald-800 font-semibold">
+                        Tự động cập nhật từ ô nhập liệu
                       </span>
                     </div>
+                    <div
+                      className="p-5 sm:p-6 rounded-xl border border-emerald-200/80 shadow-xs transition-colors"
+                      style={{ backgroundColor: siteData.pageBgColor || "#F7F3E8" }}
+                    >
 
                     <div className="border-t-[3px] border-b-[3px] border-black py-3 mb-4 text-center">
                       <h2
@@ -2313,16 +2285,17 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                       </h2>
                     </div>
 
-                    <p
-                      className="leading-relaxed text-justify transition-all"
+                    <FormattedText
+                      as="div"
+                      text={siteData.welcomeDescription}
+                      className="leading-relaxed text-justify transition-all whitespace-pre-line"
                       style={{
                         fontFamily: getFontFamilyCss(siteData.descFont),
                         fontSize: siteData.descSize || "24px",
                         color: siteData.descColor || "#0F2942"
                       }}
-                    >
-                      {siteData.welcomeDescription}
-                    </p>
+                    />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2603,33 +2576,29 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                             </div>
 
                             <div>
-                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
-                                Tóm tắt Nội dung
-                              </label>
-                              <textarea
-                                rows="3"
+                              <div className="flex items-center justify-between mb-1">
+                                <label className="text-[11px] font-bold uppercase text-gray-600">
+                                  Tóm tắt Nội dung
+                                </label>
+                                <UiTooltip content="Bôi đen đoạn text rồi chuột phải để đổi Font, Cỡ & Màu chữ">
+                                  <MousePointerClick className="w-3 h-3 text-stone-400 hover:text-[#8B1A1A] cursor-help" />
+                                </UiTooltip>
+                              </div>
+                              <RichTextContextEditor
+                                rows={3}
                                 value={reform.summary}
-                                onChange={(e) => updateReform(reform.id, { summary: e.target.value })}
-                                className="w-full px-2.5 py-1.5 bg-white rounded-lg border border-gray-300 text-xs leading-relaxed"
+                                onChange={(val) => updateReform(reform.id, { summary: val })}
+                                className="text-xs bg-white"
                                 style={{
                                   fontFamily: getFontFamilyCss(reform.descFont || siteData.descFont),
                                   color: reform.descColor || "#1E293B"
                                 }}
+                                blockFont={reform.descFont || siteData.descFont}
+                                blockColor={reform.descColor || "#1E293B"}
+                                onBlockFontChange={(f) => updateReform(reform.id, { descFont: f })}
+                                onBlockColorChange={(c) => updateReform(reform.id, { descColor: c })}
                               />
                             </div>
-
-                            {/* Tùy chỉnh Phông chữ & Màu sắc trực tiếp cho thẻ này */}
-                            <InlineTypographyToolbar
-                              title="Phông & Màu thẻ cải cách này"
-                              headingFont={reform.titleFont || siteData.headingFont}
-                              onHeadingFontChange={(f) => updateReform(reform.id, { titleFont: f })}
-                              headingColor={reform.titleColor || "#8B1A1A"}
-                              onHeadingColorChange={(c) => updateReform(reform.id, { titleColor: c })}
-                              descFont={reform.descFont || siteData.descFont}
-                              onDescFontChange={(f) => updateReform(reform.id, { descFont: f })}
-                              descColor={reform.descColor || "#1E293B"}
-                              onDescColorChange={(c) => updateReform(reform.id, { descColor: c })}
-                            />
 
                             <div className="pt-2 flex items-center justify-between border-t border-stone-200">
                               <label className="flex items-center gap-1.5 cursor-pointer">
@@ -2800,30 +2769,25 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                               />
                             </div>
                             <div className="md:col-span-2">
-                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">Nội dung thông báo / dặn dò</label>
-                              <textarea
-                                rows="2"
+                              <div className="flex items-center justify-between mb-1">
+                                <label className="text-[11px] font-bold uppercase text-gray-600">Nội dung thông báo / dặn dò</label>
+                                <UiTooltip content="Bôi đen đoạn text rồi chuột phải để đổi Font, Cỡ chữ & Màu sắc">
+                                  <MousePointerClick className="w-3 h-3 text-stone-400 hover:text-[#8B1A1A] cursor-help" />
+                                </UiTooltip>
+                              </div>
+                              <RichTextContextEditor
+                                rows={2}
                                 value={block.content}
-                                onChange={(e) => updateCustomBlock(block.id, { content: e.target.value })}
-                                className="w-full px-2.5 py-1.5 rounded border border-gray-300 text-xs"
+                                onChange={(val) => updateCustomBlock(block.id, { content: val })}
+                                className="text-xs"
                                 style={{
                                   fontFamily: getFontFamilyCss(block.descFont || siteData.descFont),
                                   color: block.textColor || "#78350f"
                                 }}
-                              />
-                            </div>
-
-                            <div className="md:col-span-2 pt-1">
-                              <InlineTypographyToolbar
-                                title="Phông chữ & Màu sắc Thông báo"
-                                headingFont={block.headingFont || siteData.headingFont}
-                                onHeadingFontChange={(f) => updateCustomBlock(block.id, { headingFont: f })}
-                                headingColor={block.headingColor || "#451a03"}
-                                onHeadingColorChange={(c) => updateCustomBlock(block.id, { headingColor: c })}
-                                descFont={block.descFont || siteData.descFont}
-                                onDescFontChange={(f) => updateCustomBlock(block.id, { descFont: f })}
-                                descColor={block.textColor || "#78350f"}
-                                onDescColorChange={(c) => updateCustomBlock(block.id, { textColor: c })}
+                                blockFont={block.descFont || siteData.descFont}
+                                blockColor={block.textColor || "#78350f"}
+                                onBlockFontChange={(f) => updateCustomBlock(block.id, { descFont: f })}
+                                onBlockColorChange={(c) => updateCustomBlock(block.id, { textColor: c })}
                               />
                             </div>
                           </div>
@@ -2832,16 +2796,28 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                         {block.type === "quote" && (
                           <div className="space-y-2">
                             <div>
-                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">Câu nói / Trích dẫn lịch sử</label>
-                              <textarea
-                                rows="2"
+                              <div className="flex items-center justify-between mb-1">
+                                <label className="text-[11px] font-bold uppercase text-gray-600">Câu nói / Trích dẫn lịch sử</label>
+                                <UiTooltip content="Bôi đen đoạn text rồi chuột phải để đổi Font, Cỡ chữ & Màu sắc">
+                                  <MousePointerClick className="w-3 h-3 text-stone-400 hover:text-[#8B1A1A] cursor-help" />
+                                </UiTooltip>
+                              </div>
+                              <RichTextContextEditor
+                                rows={2}
                                 value={block.quote}
-                                onChange={(e) => updateCustomBlock(block.id, { quote: e.target.value })}
-                                className="w-full px-2.5 py-1.5 rounded border border-gray-300 text-xs font-serif italic"
+                                onChange={(val) => updateCustomBlock(block.id, { quote: val })}
+                                className="text-xs font-serif italic"
                                 style={{
                                   fontFamily: getFontFamilyCss(block.fontFamily || "serif"),
+                                  fontSize: block.fontSize || "20px",
                                   color: block.textColor || "#0F2942"
                                 }}
+                                blockFont={block.fontFamily || "serif"}
+                                blockSize={block.fontSize || "20px"}
+                                blockColor={block.textColor || "#0F2942"}
+                                onBlockFontChange={(f) => updateCustomBlock(block.id, { fontFamily: f })}
+                                onBlockSizeChange={(sz) => updateCustomBlock(block.id, { fontSize: sz })}
+                                onBlockColorChange={(c) => updateCustomBlock(block.id, { textColor: c })}
                               />
                             </div>
                             <div>
@@ -2853,19 +2829,6 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                 className="w-full px-2.5 py-1.5 rounded border border-gray-300 text-xs"
                               />
                             </div>
-
-                            <div className="pt-1">
-                              <InlineTypographyToolbar
-                                title="Phông chữ & Màu sắc Trích dẫn"
-                                descFont={block.fontFamily || "serif"}
-                                onDescFontChange={(f) => updateCustomBlock(block.id, { fontFamily: f })}
-                                descColor={block.textColor || "#0F2942"}
-                                onDescColorChange={(c) => updateCustomBlock(block.id, { textColor: c })}
-                                fontSize={block.fontSize || "20px"}
-                                onFontSizeChange={(sz) => updateCustomBlock(block.id, { fontSize: sz })}
-                                fontSizes={["16px", "18px", "20px", "24px", "28px"]}
-                              />
-                            </div>
                           </div>
                         )}
 
@@ -2873,11 +2836,14 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div>
                               <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">Tiêu đề Video</label>
-                              <input
-                                type="text"
+                              <ContextEditableInput
                                 value={block.title}
                                 onChange={(e) => updateCustomBlock(block.id, { title: e.target.value })}
                                 className="w-full px-2.5 py-1.5 rounded border border-gray-300 text-xs font-bold"
+                                fontValue={block.headingFont || siteData.headingFont}
+                                colorValue={block.headingColor || "#0F2942"}
+                                onFontChange={(f) => updateCustomBlock(block.id, { headingFont: f })}
+                                onColorChange={(c) => updateCustomBlock(block.id, { headingColor: c })}
                               />
                             </div>
                             <div>
@@ -2899,16 +2865,6 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                 className="w-full px-2.5 py-1.5 rounded border border-gray-300 text-xs"
                               />
                             </div>
-
-                            <div className="md:col-span-2 pt-1">
-                              <InlineTypographyToolbar
-                                title="Phông & Màu sắc Tiêu đề Video"
-                                headingFont={block.headingFont || siteData.headingFont}
-                                onHeadingFontChange={(f) => updateCustomBlock(block.id, { headingFont: f })}
-                                headingColor={block.headingColor || "#0F2942"}
-                                onHeadingColorChange={(c) => updateCustomBlock(block.id, { headingColor: c })}
-                              />
-                            </div>
                           </div>
                         )}
 
@@ -2917,11 +2873,14 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               <div>
                                 <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">Tiêu đề mục Hỏi Đáp</label>
-                                <input
-                                  type="text"
+                                <ContextEditableInput
                                   value={block.title}
                                   onChange={(e) => updateCustomBlock(block.id, { title: e.target.value })}
                                   className="w-full px-2.5 py-1.5 rounded border border-gray-300 text-xs font-bold"
+                                  fontValue={block.headingFont || siteData.headingFont}
+                                  colorValue={block.headingColor || "#0F2942"}
+                                  onFontChange={(f) => updateCustomBlock(block.id, { headingFont: f })}
+                                  onColorChange={(c) => updateCustomBlock(block.id, { headingColor: c })}
                                 />
                               </div>
                               <div>
@@ -2934,14 +2893,6 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                 />
                               </div>
                             </div>
-
-                            <InlineTypographyToolbar
-                              title="Phông & Màu sắc Tiêu đề Hỏi Đáp"
-                              headingFont={block.headingFont || siteData.headingFont}
-                              onHeadingFontChange={(f) => updateCustomBlock(block.id, { headingFont: f })}
-                              headingColor={block.headingColor || "#0F2942"}
-                              onHeadingColorChange={(c) => updateCustomBlock(block.id, { headingColor: c })}
-                            />
 
                             {/* Danh sách câu hỏi có thể chỉnh sửa & thêm mới */}
                             <div className="space-y-2 pt-2 border-t border-stone-200">
@@ -3326,29 +3277,28 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                     </div>
                   </div>
 
-                  {/* Cột phải: Live Interactive Preview */}
-                  <div
-                    className="flex flex-col justify-between p-6 rounded-2xl border-2 border-stone-300 shadow-md space-y-4"
-                    style={{ backgroundColor: siteData.pageBgColor || "#F7F3E8" }}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between pb-3 mb-4 border-b border-stone-300/80">
-                        <span className="text-xs font-bold uppercase tracking-wider text-stone-600 flex items-center gap-1.5">
-                          <Eye className="w-4 h-4 text-[#8B1A1A]" />
-                          <span>Xem Trước Khung Nhìn Thực Tế</span>
-                        </span>
-                        <div className="flex items-center gap-2">
-                          {(hoveredHeadingFont || hoveredDescFont) && (
-                            <span className="text-[10px] text-amber-900 bg-amber-200/90 font-bold px-2 py-0.5 rounded-full animate-pulse flex items-center gap-1 border border-amber-300">
-                              <Sparkles className="w-3 h-3 text-amber-700" />
-                              <span>Đang thử font: {getFontDisplayName(hoveredHeadingFont || hoveredDescFont)}</span>
-                            </span>
-                          )}
-                          <span className="text-[11px] text-green-700 bg-green-100 font-bold px-2 py-0.5 rounded-full">
-                            Live Preview
+                  {/* Cột phải: Live Interactive Preview (Vùng Demo Hiển Thị) */}
+                  <div className="p-3.5 rounded-2xl bg-emerald-50/45 border-2 border-dashed border-emerald-400/75 flex flex-col justify-between space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-700 text-white text-[10px] font-bold uppercase tracking-wider">
+                        <Eye className="w-3 h-3" />
+                        <span>Xem Trước Hiển Thị (Demo)</span>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {(hoveredHeadingFont || hoveredDescFont) && (
+                          <span className="text-[10px] text-amber-900 bg-amber-200/90 font-bold px-2 py-0.5 rounded-full animate-pulse flex items-center gap-1 border border-amber-300">
+                            <Sparkles className="w-3 h-3 text-amber-700" />
+                            <span>Đang thử font: {getFontDisplayName(hoveredHeadingFont || hoveredDescFont)}</span>
                           </span>
-                        </div>
+                        )}
                       </div>
+                    </div>
+
+                    <div
+                      className="flex-1 flex flex-col justify-between p-5 sm:p-6 rounded-xl border border-emerald-200/80 shadow-sm space-y-4"
+                      style={{ backgroundColor: siteData.pageBgColor || "#F7F3E8" }}
+                    >
+                    <div>
 
                       {/* Tiêu đề xem trước */}
                       <div className="border-t-[3px] border-b-[3px] border-black py-4 mb-5 text-center">
@@ -3377,8 +3327,9 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                       </p>
                     </div>
 
-                    <div className="p-3 bg-white/80 backdrop-blur-sm rounded-xl border border-stone-300 text-center text-xs text-stone-700 font-medium shadow-sm">
-                      ✨ Giao diện trang chủ học sinh sẽ phản ánh lập tức mọi thiết lập trên đây!
+                    <div className="p-2.5 bg-white/85 backdrop-blur-sm rounded-xl border border-emerald-200 text-center text-[11px] text-emerald-900 font-semibold shadow-xs">
+                      Bản xem trước trang chủ học sinh (chỉ hiển thị, không chỉnh trực tiếp tại đây)
+                    </div>
                     </div>
                   </div>
                 </div>
@@ -3391,60 +3342,95 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                   {/* ================= KHỐI NỘI DUNG 2: BIÊN SOẠN TAB CHUYÊN ĐỀ CỤ THỂ ================= */}
                   {selectedMainTabId !== "home" && selectedMainTabId !== "tabs-manager" && (
                     <div className="space-y-6">
-                      {/* Header Chuyên Đề */}
-                      <div className="bg-white rounded-2xl p-6 shadow-sm border border-stone-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="flex items-center gap-3.5">
-                          <div className="w-12 h-12 rounded-2xl bg-[#8B1A1A] text-amber-300 flex items-center justify-center shadow-md">
-                            {currentMainTab.icon === "crown" ? <Crown className="w-6 h-6" /> : currentMainTab.icon === "landmark" ? <Landmark className="w-6 h-6" /> : <Scroll className="w-6 h-6" />}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h2 className="font-montserrat font-black text-xl text-[#0F2942] uppercase tracking-wide">
-                                {currentMainTab.title}
-                              </h2>
-                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                                {currentReform.period || "Chuyên đề lịch sử"}
-                              </span>
+                      {/* ================= THẺ ĐIỀU KHIỂN TRUNG TÂM CHUYÊN ĐỀ (MASTER TOPIC WORKSPACE) ================= */}
+                      <div className="bg-white rounded-2xl shadow-sm border border-stone-200/90 overflow-visible">
+                        {/* Hàng 1: Header Chuyên Đề & Cụm Icon Công Cụ */}
+                        <div className="px-4 py-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#8B1A1A] to-[#6E1414] text-amber-300 flex items-center justify-center shadow-sm shrink-0">
+                              {currentMainTab.icon === "crown" ? (
+                                <Crown className="w-5 h-5" />
+                              ) : currentMainTab.icon === "landmark" ? (
+                                <Landmark className="w-5 h-5" />
+                              ) : (
+                                <Scroll className="w-5 h-5" />
+                              )}
                             </div>
-                            <p className="text-xs text-stone-600 mt-1 max-w-2xl">
-                              {currentMainTab.subtitle || currentReform.summary || "Biên soạn nội dung bài học, tư liệu, phông chữ & màu sắc riêng biệt cho chuyên đề này."}
-                            </p>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h2 className="font-montserrat font-black text-lg text-[#0F2942] uppercase tracking-wide truncate">
+                                  {currentMainTab.title}
+                                </h2>
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                                  {currentReform.period || "Chuyên đề"}
+                                </span>
+                                <UiTooltip content={currentMainTab.subtitle || currentReform.summary || "Biên soạn nội dung, phông chữ & cấu trúc cho chuyên đề này"}>
+                                  <span
+                                    tabIndex={0}
+                                    className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-stone-100 hover:bg-amber-100 text-stone-500 hover:text-[#8B1A1A] transition cursor-help"
+                                  >
+                                    <Info className="w-3 h-3" />
+                                  </span>
+                                </UiTooltip>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Cụm icon công cụ tinh gọn kèm tooltip */}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <UiTooltip content="Chọn màu nền trang chuyên đề này (Mẹo: Bôi đen chữ + chuột phải để đổi font, cỡ & màu chữ)">
+                              <label className="px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border bg-white hover:bg-amber-50 text-stone-700 border-stone-200">
+                                <span
+                                  className="w-3.5 h-3.5 rounded-full border border-stone-300 shrink-0"
+                                  style={{ backgroundColor: tabTypography.pageBgColor || "#FAF7EE" }}
+                                />
+                                <span className="hidden sm:inline">Màu nền</span>
+                                <input
+                                  type="color"
+                                  value={tabTypography.pageBgColor || "#FAF7EE"}
+                                  onChange={(e) => updateTabTypography(currentMainTab.id, { pageBgColor: e.target.value })}
+                                  className="sr-only"
+                                />
+                              </label>
+                            </UiTooltip>
+
+                            <UiTooltip content="Quản lý cấu trúc: thêm, ẩn/hiện, đổi thứ tự hoặc xóa phân mục con">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowTopicStructure(!showTopicStructure);
+                                }}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border ${
+                                  showTopicStructure
+                                    ? "bg-[#0F2942] text-white border-[#0F2942] shadow-sm font-black"
+                                    : "bg-white text-stone-700 hover:bg-stone-100 border-stone-200"
+                                }`}
+                              >
+                                <Sliders className="w-3.5 h-3.5 text-amber-500" />
+                                <span className="hidden sm:inline">Cấu trúc</span>
+                                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showTopicStructure ? "rotate-180" : ""}`} />
+                              </button>
+                            </UiTooltip>
+
+                            <UiTooltip align="right" content="Quay lại chỉnh sửa Trang Chủ">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedMainTabId("home");
+                                  setCmsSection("brand");
+                                }}
+                                aria-label="Về trang chủ"
+                                className="p-2 rounded-xl border border-stone-200 hover:bg-stone-100 text-stone-600 transition-colors cursor-pointer"
+                              >
+                                <Home className="w-4 h-4" />
+                              </button>
+                            </UiTooltip>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveMainTabId(currentMainTab.id);
-                              onExitToSite();
-                            }}
-                            className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0F2942] text-xs font-bold flex items-center gap-1.5 shadow transition"
-                            title="Xem trang chuyên đề này ngay trên giao diện học sinh"
-                          >
-                            <Eye className="w-4 h-4" />
-                            <span>Xem Trang Học Sinh</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedMainTabId("home");
-                              setCmsSection("brand");
-                            }}
-                            className="px-3.5 py-2 rounded-xl border border-stone-300 hover:bg-stone-100 text-stone-700 text-xs font-bold flex items-center gap-1.5 transition"
-                          >
-                            <ArrowLeft className="w-4 h-4" />
-                            <span>Về Tab Home</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Menu chuyển các phân mục con của riêng Tab này & Công cụ tinh chỉnh */}
-                      <div className="space-y-2">
-                        <div className="bg-stone-100/90 p-2 rounded-2xl border border-stone-200/90 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-                          {/* Segmented Track 5 Phân Mục Nội Dung */}
-                          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-thin">
+                        {/* Hàng 2: Thanh Phân Mục Con Cấp 2 */}
+                        <div className="bg-stone-50/90 border-t border-stone-200/80 px-4 py-2 rounded-b-2xl">
+                          <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 scrollbar-thin">
                             {(tabSectionsConfig || []).filter(Boolean).map((item, sIdx) => {
                               let SubIcon = FileText;
                               let secIdx = -1;
@@ -3531,18 +3517,18 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                               return (
                                 <div
                                   key={item.id}
-                                  className={`group/subtab inline-flex items-center rounded-xl text-xs font-bold transition shadow-xs ${
+                                  className={`group/subtab inline-flex items-center rounded-xl text-xs font-bold transition-colors shadow-xs ${
                                     isActive
-                                      ? "bg-[#8B1A1A] text-white shadow-md ring-2 ring-[#8B1A1A]/30"
-                                      : "bg-white text-stone-700 hover:bg-stone-200/70 border border-stone-200"
+                                      ? "bg-[#8B1A1A] text-white shadow-sm ring-2 ring-[#8B1A1A]/25"
+                                      : "bg-white text-stone-700 hover:bg-stone-100 border border-stone-200"
                                   }`}
                                 >
                                   <button
                                     type="button"
                                     onClick={() => setTopicSubSection(item.id)}
-                                    className="px-3 py-2 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                    className="px-2.5 py-1.5 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                                   >
-                                    <SubIcon className="w-3.5 h-3.5 flex-shrink-0" />
+                                    <SubIcon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? "text-amber-300" : "text-stone-500"}`} />
                                     <span>{displayLabel}</span>
                                     {blocksCount > 0 && secIdx !== -1 && (
                                       <span
@@ -3560,360 +3546,38 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                     )}
                                   </button>
 
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setEditingSubTabId(item.id);
-                                      setEditingSubTabLabel(displayLabel);
-                                    }}
-                                    className={`pr-2 pl-0.5 py-2 opacity-50 group-hover/subtab:opacity-100 hover:scale-110 transition cursor-pointer ${
-                                      isActive ? "text-amber-200 hover:text-white" : "text-stone-400 hover:text-[#8B1A1A]"
-                                    }`}
-                                    title={`Đổi tên phân mục "${displayLabel}"`}
-                                  >
-                                    <Edit3 className="w-3 h-3" />
-                                  </button>
+                                  <UiTooltip content={`Đổi tên "${displayLabel}"`}>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setEditingSubTabId(item.id);
+                                        setEditingSubTabLabel(displayLabel);
+                                      }}
+                                      aria-label={`Đổi tên ${displayLabel}`}
+                                      className={`pr-2 pl-0.5 py-1.5 opacity-40 group-hover/subtab:opacity-100 transition-opacity cursor-pointer ${
+                                        isActive ? "text-amber-200 hover:text-white" : "text-stone-400 hover:text-[#8B1A1A]"
+                                      }`}
+                                    >
+                                      <Edit3 className="w-3 h-3" />
+                                    </button>
+                                  </UiTooltip>
                                 </div>
                               );
                             })}
 
-                            {/* Nút thêm nhanh phân mục con ngay trên thanh Sub-tabs */}
-                            <button
-                              type="button"
-                              onClick={() => setShowAddSubSectionModal(true)}
-                              className="px-2.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-amber-100 text-[#8B1A1A] border border-dashed border-amber-300 hover:border-amber-500 transition flex items-center gap-1 shrink-0 shadow-xs active:scale-95 cursor-pointer"
-                              title="Thêm phân mục con mới cho chuyên đề này"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span className="hidden sm:inline">Thêm Mục</span>
-                            </button>
-                          </div>
-
-                          {/* 2 Nút Tinh Chỉnh Nhanh: Phông & Màu Sắc + Cấu Trúc */}
-                          <div className="flex items-center gap-1.5 shrink-0 border-t lg:border-t-0 pt-2 lg:pt-0 border-stone-200">
-                            {/* Nút bật/tắt ngăn kéo Phông chữ & Màu sắc */}
-                            <button
-                              type="button"
-                              onClick={() => setShowTopicTypography(!showTopicTypography)}
-                              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border ${
-                                showTopicTypography
-                                  ? "bg-amber-400 text-[#0F2942] border-amber-500 shadow-md ring-2 ring-amber-300"
-                                  : "bg-white hover:bg-amber-50 text-amber-900 border-amber-200"
-                              }`}
-                              title="Tùy biến phông chữ, cỡ chữ và màu sắc cho tab này"
-                            >
-                              <Type className="w-3.5 h-3.5 text-amber-700" />
-                              <span>🎨 Phông Chữ</span>
-                              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showTopicTypography ? "rotate-180" : ""}`} />
-                            </button>
-
-                            {/* Nút bật/tắt ngăn kéo Cấu trúc riêng */}
-                            <button
-                              type="button"
-                              onClick={() => setShowTopicStructure(!showTopicStructure)}
-                              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border ${
-                                showTopicStructure
-                                  ? "bg-[#0F2942] text-white border-[#0F2942] shadow-md ring-2 ring-[#0F2942]/30"
-                                  : "bg-white text-stone-700 hover:bg-stone-200 border-stone-200"
-                              }`}
-                              title="Quản lý ẩn/hiện hoặc sắp xếp các phân mục của tab này"
-                            >
-                              <Sliders className="w-3.5 h-3.5 text-amber-500" />
-                              <span>⚙️ Cấu Trúc</span>
-                              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showTopicStructure ? "rotate-180" : ""}`} />
-                            </button>
+                            <UiTooltip content="Thêm phân mục bài học con mới">
+                              <button
+                                type="button"
+                                onClick={() => setShowAddSubSectionModal(true)}
+                                className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-amber-50 text-[#8B1A1A] border border-dashed border-amber-300 hover:border-amber-500 transition-colors flex items-center gap-1 shrink-0 cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Thêm</span>
+                              </button>
+                            </UiTooltip>
                           </div>
                         </div>
-
-                        {/* Thanh Gợi Ý Sư Phạm & Hướng Dẫn Nhanh 1 Chạm Cho Giáo Viên */}
-                        <div className="flex items-center justify-between px-3.5 py-1.5 bg-stone-50/90 rounded-xl border border-stone-200/80 text-xs text-stone-600">
-                          <div className="flex items-center gap-2 truncate">
-                            <span className="w-2 h-2 rounded-full bg-[#8B1A1A] shrink-0" />
-                            <span className="truncate">
-                              {topicSubSection === "overview" && "Mục 1: Thông Tin & Ảnh Bìa • Tùy biến ảnh chân dung, banner rộng toàn trang hoặc video giới thiệu."}
-                              {topicSubSection === "context" && `Mục 2: Bối Cảnh Lịch Sử (${currentReform.sections?.[0]?.blocks?.length || 0} khối) • Biên soạn hoàn cảnh chính trị, xã hội và nguy cơ xâm lăng.`}
-                              {topicSubSection === "content" && `Mục 3: Nội Dung Cải Cách (${currentReform.sections?.[1]?.blocks?.length || 0} khối) • Soạn các chính sách đổi mới về hành chính, kinh tế, luật pháp, giáo dục.`}
-                              {topicSubSection === "significance" && `Mục 4: Ý Nghĩa & Di Sản (${currentReform.sections?.[2]?.blocks?.length || 0} khối) • Phân tích giá trị lịch sử và bài học kinh nghiệm sâu sắc.`}
-                              {topicSubSection === "resources" && `Mục 5: Tư Liệu & Khảo Sát (${currentReform.sections?.[3]?.blocks?.length || 0} khối) • Đính kèm link PDF, khảo sát Google Form, câu hỏi định hướng.`}
-                            </span>
-                          </div>
-                          <span className="text-[11px] text-stone-400 hidden sm:inline shrink-0 pl-2">
-                            💡 Bấm biểu tượng ✏️ trên từng nút để đổi tên nhanh
-                          </span>
-                        </div>
-
-                        {/* ================= NGĂN KÉO TÙY BIẾN PHÔNG CHỮ & MÀU SẮC TAB (INLINE DRAWER) ================= */}
-                        {showTopicTypography && (
-                          <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-50/90 to-orange-50/70 border-2 border-amber-300 shadow-md space-y-5 animate-in fade-in duration-200">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-200/80 pb-3">
-                              <div>
-                                <h3 className="font-montserrat font-bold text-sm text-[#0F2942] flex items-center gap-2">
-                                  <Type className="w-4 h-4 text-[#8B1A1A]" />
-                                  <span>Tùy Biến Phông Chữ, Cỡ Chữ & Màu Sắc Cho Tab "{currentMainTab.title}"</span>
-                                </h3>
-                                <p className="text-[11px] text-stone-600 mt-0.5">
-                                  Mọi thay đổi áp dụng tức thì cho tiêu đề, nội dung và màu nền của riêng chuyên đề này.
-                                </p>
-                              </div>
-
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    updateTabTypography(currentMainTab.id, {
-                                      headingFont: "montserrat",
-                                      headingSize: "32px",
-                                      headingColor: "#8B1A1A",
-                                      descFont: "sans",
-                                      descSize: "18px",
-                                      descColor: "#1E293B",
-                                      pageBgColor: "#FAF7EE"
-                                    });
-                                  }}
-                                  className="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-stone-700 text-xs font-bold flex items-center gap-1 shadow-sm transition"
-                                  title="Khôi phục thông số phông chữ gốc"
-                                >
-                                  <RotateCcw className="w-3.5 h-3.5 text-stone-500" />
-                                  <span>Khôi Phục Gốc</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => setShowTopicTypography(false)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0F2942] text-xs font-bold flex items-center gap-1 shadow-sm transition"
-                                >
-                                  <ChevronUp className="w-3.5 h-3.5" />
-                                  <span>Đóng Ngăn Kéo</span>
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                              {/* Cột 1: Phông tiêu đề */}
-                              <div className="p-4 bg-white/90 backdrop-blur-sm rounded-xl border border-amber-200 space-y-3 shadow-sm">
-                                <div className="flex items-center justify-between border-b border-stone-200 pb-2">
-                                  <span className="text-xs font-bold uppercase tracking-wider text-[#8B1A1A]">
-                                    1. Tiêu Đề Chuyên Đề
-                                  </span>
-                                  <span className="text-[10px] text-gray-500 font-mono">
-                                    {tabTypography.headingFont || "cinzel"} • {tabTypography.headingSize || "32px"}
-                                  </span>
-                                </div>
-
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-gray-700 mb-1">Kiểu phông (Font Family)</label>
-                                  <FontPickerDropdown
-                                    value={tabTypography.headingFont || "cinzel"}
-                                    onChange={(fontId) => updateTabTypography(currentMainTab.id, { headingFont: fontId })}
-                                    placeholder="Chọn phông tiêu đề..."
-                                    size="sm"
-                                  />
-                                </div>
-
-                                <div>
-                                  <div className="flex items-center justify-between mb-1">
-                                    <label className="text-[11px] font-semibold text-gray-700">Cỡ chữ</label>
-                                    <span className="text-xs font-mono font-bold text-[#8B1A1A]">{tabTypography.headingSize || "32px"}</span>
-                                  </div>
-                                  <div className="grid grid-cols-5 gap-1">
-                                    {["24px", "28px", "32px", "36px", "40px"].map((sz) => (
-                                      <button
-                                        key={sz}
-                                        type="button"
-                                        onClick={() => updateTabTypography(currentMainTab.id, { headingSize: sz })}
-                                        className={`py-1 text-xs font-bold rounded-lg border transition ${
-                                          (tabTypography.headingSize || "32px") === sz
-                                            ? "bg-[#8B1A1A] text-white border-[#8B1A1A]"
-                                            : "bg-white text-gray-700 border-gray-300 hover:bg-stone-100"
-                                        }`}
-                                      >
-                                        {sz}
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-gray-700 mb-1">Màu sắc tiêu đề</label>
-                                  <div className="flex items-center gap-2">
-                                    <input
-                                      type="color"
-                                      value={tabTypography.headingColor || "#8B1A1A"}
-                                      onChange={(e) => updateTabTypography(currentMainTab.id, { headingColor: e.target.value })}
-                                      className="w-8 h-8 rounded-lg cursor-pointer border border-gray-300 p-0.5 shrink-0"
-                                    />
-                                    <div className="flex flex-wrap gap-1">
-                                      {[
-                                        { name: "Đỏ Đô", hex: "#8B1A1A" },
-                                        { name: "Xanh Lam", hex: "#0F2942" },
-                                        { name: "Vàng Đồng", hex: "#B45309" },
-                                        { name: "Xanh Rêu", hex: "#14532D" },
-                                        { name: "Đen Than", hex: "#1E293B" }
-                                      ].map((c) => (
-                                        <button
-                                          key={c.hex}
-                                          type="button"
-                                          onClick={() => updateTabTypography(currentMainTab.id, { headingColor: c.hex })}
-                                          className="px-2 py-0.5 rounded text-[10px] font-bold border border-stone-300 hover:scale-105 transition"
-                                          style={{ backgroundColor: c.hex, color: "#fff" }}
-                                        >
-                                          {c.name}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/* Cột 2: Phông nội dung (Body) */}
-                              <div className="p-4 bg-white/90 backdrop-blur-sm rounded-xl border border-amber-200 space-y-3 shadow-sm">
-                                <div className="flex items-center justify-between border-b border-stone-200 pb-2">
-                                  <span className="text-xs font-bold uppercase tracking-wider text-[#0F2942]">
-                                    2. Văn Bản Nội Dung (Body)
-                                  </span>
-                                  <span className="text-[10px] text-gray-500 font-mono">
-                                    {tabTypography.descFont || "serif"} • {tabTypography.descSize || "18px"}
-                                  </span>
-                                </div>
-
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-gray-700 mb-1">Kiểu phông thân bài</label>
-                                  <FontPickerDropdown
-                                    value={tabTypography.descFont || "serif"}
-                                    onChange={(fontId) => updateTabTypography(currentMainTab.id, { descFont: fontId })}
-                                    placeholder="Chọn phông nội dung..."
-                                    size="sm"
-                                  />
-                                </div>
-
-                                <div>
-                                  <div className="flex items-center justify-between mb-1">
-                                    <label className="text-[11px] font-semibold text-gray-700">Cỡ chữ nội dung</label>
-                                    <span className="text-xs font-mono font-bold text-[#0F2942]">{tabTypography.descSize || "18px"}</span>
-                                  </div>
-                                  <div className="grid grid-cols-4 gap-1">
-                                    {["16px", "18px", "20px", "22px"].map((sz) => (
-                                      <button
-                                        key={sz}
-                                        type="button"
-                                        onClick={() => updateTabTypography(currentMainTab.id, { descSize: sz })}
-                                        className={`py-1 text-xs font-bold rounded-lg border transition ${
-                                          (tabTypography.descSize || "18px") === sz
-                                            ? "bg-[#0F2942] text-white border-[#0F2942]"
-                                            : "bg-white text-gray-700 border-gray-300 hover:bg-stone-100"
-                                        }`}
-                                      >
-                                        {sz}
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                <div>
-                                  <label className="block text-[11px] font-semibold text-gray-700 mb-1">Màu chữ nội dung</label>
-                                  <div className="flex items-center gap-2">
-                                    <input
-                                      type="color"
-                                      value={tabTypography.descColor || "#1E293B"}
-                                      onChange={(e) => updateTabTypography(currentMainTab.id, { descColor: e.target.value })}
-                                      className="w-8 h-8 rounded-lg cursor-pointer border border-gray-300 p-0.5 shrink-0"
-                                    />
-                                    <div className="flex flex-wrap gap-1">
-                                      {[
-                                        { name: "Đen Than", hex: "#1E293B" },
-                                        { name: "Xanh Đen", hex: "#0F2942" },
-                                        { name: "Nâu Đậm", hex: "#451A03" },
-                                        { name: "Xám Đậm", hex: "#334155" }
-                                      ].map((c) => (
-                                        <button
-                                          key={c.hex}
-                                          type="button"
-                                          onClick={() => updateTabTypography(currentMainTab.id, { descColor: c.hex })}
-                                          className="px-2 py-0.5 rounded text-[10px] font-bold border border-stone-300 hover:scale-105 transition"
-                                          style={{ backgroundColor: c.hex, color: "#fff" }}
-                                        >
-                                          {c.name}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/* Cột 3: Màu nền & Xem trước thu nhỏ */}
-                              <div className="p-4 bg-white/90 backdrop-blur-sm rounded-xl border border-amber-200 space-y-3 shadow-sm flex flex-col justify-between">
-                                <div className="space-y-3">
-                                  <div className="flex items-center justify-between border-b border-stone-200 pb-2">
-                                    <span className="text-xs font-bold uppercase tracking-wider text-amber-900">
-                                      3. Màu Nền Riêng Tab Này
-                                    </span>
-                                    <span className="text-[10px] text-gray-500 font-mono">
-                                      {tabTypography.pageBgColor || "#FAF7EE"}
-                                    </span>
-                                  </div>
-
-                                  <div className="flex items-center gap-2">
-                                    <input
-                                      type="color"
-                                      value={tabTypography.pageBgColor || "#FAF7EE"}
-                                      onChange={(e) => updateTabTypography(currentMainTab.id, { pageBgColor: e.target.value })}
-                                      className="w-8 h-8 rounded-lg cursor-pointer border border-gray-300 p-0.5 shrink-0"
-                                    />
-                                    <div className="flex flex-wrap gap-1">
-                                      {[
-                                        { name: "Giấy Dó Nhạt", hex: "#FBF8EE" },
-                                        { name: "Giấy Cổ Điển", hex: "#F7F3E8" },
-                                        { name: "Trắng Sứ", hex: "#FFFFFF" },
-                                        { name: "Ngà Vàng", hex: "#FAF7EE" },
-                                        { name: "Xám Bạc", hex: "#F8FAFC" }
-                                      ].map((bg) => (
-                                        <button
-                                          key={bg.hex}
-                                          type="button"
-                                          onClick={() => updateTabTypography(currentMainTab.id, { pageBgColor: bg.hex })}
-                                          className="px-2 py-0.5 rounded text-[10px] font-bold border border-stone-300 hover:scale-105 transition shadow-sm text-stone-800"
-                                          style={{ backgroundColor: bg.hex }}
-                                        >
-                                          {bg.name}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Mini Live Preview */}
-                                <div
-                                  className="p-3 rounded-xl border border-stone-300 shadow-inner mt-2 transition-all"
-                                  style={{ backgroundColor: tabTypography.pageBgColor || "#FAF7EE" }}
-                                >
-                                  <span className="text-[9px] font-bold uppercase tracking-wider text-stone-500 block mb-1">
-                                    Mini Live Preview:
-                                  </span>
-                                  <h4
-                                    className="font-bold uppercase truncate"
-                                    style={{
-                                      fontFamily: getFontFamilyCss(tabTypography.headingFont),
-                                      fontSize: "14px",
-                                      color: tabTypography.headingColor || "#8B1A1A"
-                                    }}
-                                  >
-                                    {currentMainTab.title}
-                                  </h4>
-                                  <p
-                                    className="text-[11px] leading-tight line-clamp-2 mt-1"
-                                    style={{
-                                      fontFamily: getFontFamilyCss(tabTypography.descFont),
-                                      color: tabTypography.descColor || "#1E293B"
-                                    }}
-                                  >
-                                    {currentReform.summary || "Khát vọng canh tân và những chính sách cải cách tiêu biểu..."}
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        )}
 
                         {/* ================= NGĂN KÉO QUẢN LÝ CẤU TRÚC RIÊNG CỦA TAB (INLINE DRAWER) ================= */}
                         {showTopicStructure && (
@@ -4134,27 +3798,42 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                               </div>
 
                               <div>
-                                <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
-                                  Tóm Tắt Trọng Tâm / Lời Tựa Mở Đầu
-                                </label>
-                                <textarea
-                                  rows="4"
+                                <div className="flex items-center justify-between mb-1">
+                                  <label className="text-xs font-bold uppercase text-gray-700">
+                                    Tóm Tắt Trọng Tâm / Lời Tựa
+                                  </label>
+                                  <UiTooltip content="Mẹo: Bôi đen đoạn chữ rồi bấm chuột phải để đổi Font chữ, Cỡ chữ hoặc Màu sắc">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-stone-500 hover:text-[#8B1A1A] cursor-help">
+                                      <MousePointerClick className="w-3 h-3" />
+                                      <span className="hidden sm:inline">Bôi đen + chuột phải</span>
+                                    </span>
+                                  </UiTooltip>
+                                </div>
+                                <RichTextContextEditor
+                                  rows={4}
                                   value={currentReform.summary}
-                                  onChange={(e) => {
-                                    updateReform(currentReform.id, { summary: e.target.value });
-                                    updateMainTab(currentMainTab.id, { subtitle: e.target.value });
+                                  onChange={(val) => {
+                                    updateReform(currentReform.id, { summary: val });
+                                    updateMainTab(currentMainTab.id, { subtitle: val });
                                   }}
-                                  className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-xs leading-relaxed focus:outline-none focus:border-[#8B1A1A]"
+                                  placeholder="Nhập tóm tắt trọng tâm chuyên đề..."
+                                  className="text-xs sm:text-sm"
+                                  blockFont={tabTypography.descFont}
+                                  blockSize={tabTypography.descSize || "18px"}
+                                  blockColor={tabTypography.descColor || "#1E293B"}
+                                  onBlockFontChange={(f) => updateTabTypography(currentMainTab.id, { descFont: f })}
+                                  onBlockSizeChange={(sz) => updateTabTypography(currentMainTab.id, { descSize: sz })}
+                                  onBlockColorChange={(c) => updateTabTypography(currentMainTab.id, { descColor: c })}
                                 />
                               </div>
 
                               <div>
                                 <div className="flex items-center justify-between mb-1">
                                   <label className="text-xs font-bold uppercase text-gray-700">
-                                    Đường Dẫn Media (Ảnh / GIF / Video / Drive)
+                                    Đường Dẫn Media (Ảnh / Video / Drive)
                                   </label>
                                   <span className="text-[10px] text-amber-700 font-bold">
-                                    {currentReform.displayMode === "banner" ? "🚩 Dạng Banner" : currentReform.displayMode === "overlay" ? "✨ Dạng Kèm Chữ" : "🖼️ Khung Chuẩn"}
+                                    {currentReform.displayMode === "banner" ? "Dạng Banner" : currentReform.displayMode === "overlay" ? "Dạng Kèm Chữ" : "Khung Chuẩn"}
                                   </span>
                                 </div>
                                 <input
@@ -4175,57 +3854,41 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
 
                               {/* Nút mở rộng MediaUploadPicker */}
                               <div>
-                                <button
-                                  type="button"
-                                  onClick={() => setActiveMediaPickerReformId(activeMediaPickerReformId === currentReform.id ? null : currentReform.id)}
-                                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-[#0F2942] font-bold text-xs shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
-                                >
-                                  <Sparkles className="w-4 h-4 text-[#8B1A1A]" />
-                                  <span>{activeMediaPickerReformId === currentReform.id ? "Đóng Bộ Tùy Biến Media" : "🎨 Tùy Biến Media, Banner Khổ Rộng & Upload / Drive"}</span>
-                                </button>
+                                <UiTooltip content="Tải ảnh từ máy tính, dán link Google Drive hoặc cắt chỉnh khung hình">
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveMediaPickerReformId(activeMediaPickerReformId === currentReform.id ? null : currentReform.id)}
+                                    className="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0F2942] font-bold text-xs shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                                  >
+                                    <ImageIcon className="w-4 h-4 text-[#8B1A1A]" />
+                                    <span>{activeMediaPickerReformId === currentReform.id ? "Đóng Bộ Tùy Biến Media" : "Tùy Biến Media, Banner & Upload / Drive"}</span>
+                                  </button>
+                                </UiTooltip>
                               </div>
 
                               {activeMediaPickerReformId === currentReform.id && (
-                                <div className="p-4 bg-amber-50/80 rounded-2xl border-2 border-amber-300 space-y-3 animate-in fade-in">
-                                  <MediaUploadPicker
-                                    mediaUrl={currentReform.imageUrl}
-                                    onMediaUrlChange={(url) => updateReform(currentReform.id, { imageUrl: url })}
-                                    mediaType={currentReform.mediaType || "image"}
-                                    onMediaTypeChange={(t) => updateReform(currentReform.id, { mediaType: t })}
-                                    displayMode={currentReform.displayMode || "standard"}
-                                    onDisplayModeChange={(m) => updateReform(currentReform.id, { displayMode: m })}
-                                    overlayText={currentReform.overlayText || ""}
-                                    onOverlayTextChange={(txt) => updateReform(currentReform.id, { overlayText: txt })}
-                                    objectPosition={currentReform.objectPosition || "50% 50%"}
-                                    onObjectPositionChange={(pos) => updateReform(currentReform.id, { objectPosition: pos })}
-                                    title={`Tùy Biến Khung Media: ${currentReform.title}`}
-                                    showDisplayMode={true}
-                                  />
-                                </div>
+                                <MediaUploadPicker
+                                  mediaUrl={currentReform.imageUrl}
+                                  onMediaUrlChange={(url) => updateReform(currentReform.id, { imageUrl: url })}
+                                  mediaType={currentReform.mediaType || "image"}
+                                  onMediaTypeChange={(t) => updateReform(currentReform.id, { mediaType: t })}
+                                  displayMode={currentReform.displayMode || "standard"}
+                                  onDisplayModeChange={(m) => updateReform(currentReform.id, { displayMode: m })}
+                                  overlayText={currentReform.overlayText || ""}
+                                  onOverlayTextChange={(txt) => updateReform(currentReform.id, { overlayText: txt })}
+                                  objectPosition={currentReform.objectPosition || "50% 50%"}
+                                  onObjectPositionChange={(pos) => updateReform(currentReform.id, { objectPosition: pos })}
+                                  title={`Media: ${currentReform.title}`}
+                                  showDisplayMode={true}
+                                />
                               )}
-
-                              {/* Tùy biến Phông chữ & Màu sắc trực tiếp cho Chuyên đề */}
-                              <InlineTypographyToolbar
-                                title={`Phông & Màu sắc chuyên đề "${currentMainTab.title}"`}
-                                headingFont={tabTypography.headingFont || "cinzel"}
-                                onHeadingFontChange={(f) => updateTabTypography(currentMainTab.id, { headingFont: f })}
-                                headingColor={tabTypography.headingColor || "#8B1A1A"}
-                                onHeadingColorChange={(c) => updateTabTypography(currentMainTab.id, { headingColor: c })}
-                                descFont={tabTypography.descFont || "serif"}
-                                onDescFontChange={(f) => updateTabTypography(currentMainTab.id, { descFont: f })}
-                                descColor={tabTypography.descColor || "#1E293B"}
-                                onDescColorChange={(c) => updateTabTypography(currentMainTab.id, { descColor: c })}
-                                fontSize={tabTypography.headingSize || "32px"}
-                                onFontSizeChange={(sz) => updateTabTypography(currentMainTab.id, { headingSize: sz })}
-                                fontSizes={["24px", "28px", "32px", "36px", "40px"]}
-                                defaultOpen={true}
-                              />
                             </div>
 
-                            {/* Preview Card */}
-                            <div className="flex flex-col items-center justify-center p-6 bg-stone-50 rounded-2xl border-2 border-dashed border-stone-300 text-center space-y-3">
-                              <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                                Xem Trước Khung Media Thực Tế
+                            {/* Preview Card (Vùng Demo Hiển Thị) */}
+                            <div className="flex flex-col items-center justify-center p-5 sm:p-6 bg-emerald-50/45 rounded-2xl border-2 border-dashed border-emerald-400/75 text-center space-y-3">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-700 text-white text-[10px] font-bold uppercase tracking-wider shadow-xs">
+                                <Eye className="w-3 h-3" />
+                                <span>Xem Trước Hiển Thị (Demo)</span>
                               </span>
                               {(() => {
                                 const mode = currentReform.displayMode || "standard";
@@ -4306,35 +3969,48 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                           const blocks = Array.isArray(sec.blocks) ? sec.blocks : [];
 
                           return (
-                            <div className="bg-white rounded-2xl p-6 shadow-sm border border-stone-200 space-y-6">
-                              {/* 1. Header phân mục */}
-                              <div className="border-b border-stone-200 pb-4">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                  <div>
-                                    <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
-                                      Biên Soạn Phân Mục {(secIdx >= 0 ? secIdx : 0) + 2}
-                                    </span>
-                                    <h3 className="font-montserrat font-bold text-lg text-[#0F2942] mt-1">
-                                      {sec.title || defaultTitle}
-                                    </h3>
-                                    <p className="text-xs text-gray-500">
-                                      {defaultSubtitle}
-                                    </p>
-                                  </div>
+                            <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-stone-200 space-y-5">
+                              {/* 1. Header phân mục tinh gọn + ô sửa tiêu đề phân biệt rõ */}
+                              <div className="border-b border-stone-200 pb-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100/80 px-2.5 py-1 rounded-full border border-amber-300/70">
+                                    Mục {(secIdx >= 0 ? secIdx : 0) + 2}
+                                  </span>
+                                  <h3 className="font-montserrat font-bold text-base sm:text-lg text-[#0F2942]">
+                                    {sec.title || defaultTitle}
+                                  </h3>
 
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs text-stone-500 font-medium">Số khối nội dung:</span>
-                                    <span className="px-2.5 py-0.5 rounded-full bg-stone-100 border border-stone-300 text-xs font-bold font-mono text-[#0F2942]">
-                                      {blocks.length}
+                                  {defaultSubtitle && (
+                                    <UiTooltip content={defaultSubtitle}>
+                                      <span tabIndex={0} className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-500 cursor-help transition-colors">
+                                        <Info className="w-3.5 h-3.5" />
+                                      </span>
+                                    </UiTooltip>
+                                  )}
+
+                                  {guideTip && (
+                                    <UiTooltip content={`Gợi ý sư phạm: ${guideTip}`} maxWidth="max-w-[290px]">
+                                      <span tabIndex={0} className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-700 cursor-help transition-colors">
+                                        <Lightbulb className="w-3.5 h-3.5" />
+                                      </span>
+                                    </UiTooltip>
+                                  )}
+
+                                  <UiTooltip content="Mẹo chỉnh chữ: Bôi đen đoạn text bất kỳ trong các khối bên dưới rồi bấm chuột phải để đổi Font, Cỡ chữ hoặc Màu sắc">
+                                    <span tabIndex={0} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-100 hover:bg-amber-50 text-[11px] font-semibold text-stone-600 hover:text-[#8B1A1A] cursor-help transition-colors">
+                                      <MousePointerClick className="w-3 h-3" />
+                                      <span className="hidden sm:inline">Bôi đen + chuột phải sửa Font/Màu</span>
                                     </span>
-                                  </div>
+                                  </UiTooltip>
                                 </div>
 
-                                {/* Tiêu đề phân mục */}
-                                <div className="mt-4">
-                                  <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
-                                    Tiêu Đề Phân Mục (Hiển thị trên website)
-                                  </label>
+                                <div className="flex items-center gap-2 flex-1 lg:max-w-md bg-amber-50/60 border border-amber-200/90 rounded-xl px-2.5 py-1.5">
+                                  <UiTooltip content="Sửa tên tiêu đề phân mục hiển thị cho học sinh">
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#8B1A1A] shrink-0 cursor-help">
+                                      <Edit3 className="w-3.5 h-3.5" />
+                                      <span className="hidden sm:inline">Tên mục:</span>
+                                    </span>
+                                  </UiTooltip>
                                   <input
                                     type="text"
                                     value={sec.title || defaultTitle}
@@ -4342,436 +4018,486 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                       updateReformSection(currentReform.id, secIdx, { title: e.target.value });
                                     }}
                                     placeholder="Nhập tiêu đề phân mục..."
-                                    className="w-full px-3.5 py-2 rounded-lg border border-gray-300 font-bold text-sm focus:outline-none focus:border-[#8B1A1A]"
+                                    aria-label="Tiêu đề phân mục hiển thị trên website"
+                                    className="w-full px-2.5 py-1 rounded-lg border border-stone-300 font-bold text-xs sm:text-sm focus:outline-none focus:border-[#8B1A1A] bg-white transition-colors"
                                   />
+                                  <UiTooltip content={`Phân mục này đang có ${blocks.length} khối học liệu`}>
+                                    <span className="px-2 py-1 rounded-lg bg-white border border-amber-200 text-xs font-bold font-mono text-[#0F2942] shrink-0">
+                                      {blocks.length}
+                                    </span>
+                                  </UiTooltip>
                                 </div>
-
-                                {guideTip && (
-                                  <div className="mt-3 p-3 bg-amber-50/80 rounded-xl border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
-                                    <span className="shrink-0 text-amber-700 font-bold">💡 Gợi ý sư phạm:</span>
-                                    <span>{guideTip}</span>
-                                  </div>
-                                )}
                               </div>
 
-                              {/* 2. Google Sites Component & Layout Tray (Thanh Chèn Thành Phần) */}
-                              <div className="p-4 sm:p-5 rounded-2xl bg-stone-50 border border-stone-200/90 space-y-4">
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs font-bold uppercase tracking-wider text-[#0F2942] flex items-center gap-2">
-                                    <Sparkles className="w-4 h-4 text-amber-500" />
-                                    <span>Thanh Chèn Thành Phần (Google Sites)</span>
-                                  </span>
-                                  <span className="text-[11px] text-gray-500 italic">Bấm chọn để chèn nhanh khối vào trang</span>
-                                </div>
+                              {/* 2. Thanh Chèn Thành Phần (Màu Slate tách biệt với vùng nội dung) */}
+                              <div className="px-3 py-2.5 rounded-xl bg-slate-100/90 border border-slate-200 flex flex-wrap items-center gap-1.5">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1 mr-1">
+                                  <Plus className="w-3.5 h-3.5 text-[#8B1A1A]" />
+                                  <span>Chèn khối:</span>
+                                </span>
 
-                                {/* Hàng 1: CHÈN THÀNH PHẦN CƠ BẢN */}
-                                <div className="space-y-1.5">
-                                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">
-                                    1. Chèn Thành Phần Nhanh
-                                  </span>
-                                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("text"));
-                                      }}
-                                      className="p-3 rounded-xl bg-white border border-stone-200 hover:border-blue-400 hover:bg-blue-50/40 text-stone-700 hover:text-blue-900 text-xs font-bold flex items-center gap-2 transition shadow-sm hover:shadow active:scale-95 group"
-                                    >
-                                      <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0 group-hover:bg-blue-200">
-                                        <Type className="w-4 h-4" />
-                                      </div>
-                                      <div className="text-left">
-                                        <span className="block leading-tight">Hộp văn bản</span>
-                                        <span className="text-[10px] text-gray-400 font-normal">Tiêu đề, đoạn văn</span>
-                                      </div>
-                                    </button>
+                                <UiTooltip content="Hộp văn bản: Nhập tiêu đề và đoạn văn. Hỗ trợ bôi đen + chuột phải để đổi font, cỡ, màu.">
+                                  <button
+                                    type="button"
+                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("text"))}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:border-blue-400 hover:bg-blue-50/60 text-stone-700 hover:text-blue-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <Type className="w-3.5 h-3.5 text-blue-600" />
+                                    <span>Văn bản</span>
+                                  </button>
+                                </UiTooltip>
 
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("image"));
-                                      }}
-                                      className="p-3 rounded-xl bg-white border border-stone-200 hover:border-emerald-400 hover:bg-emerald-50/40 text-stone-700 hover:text-emerald-900 text-xs font-bold flex items-center gap-2 transition shadow-sm hover:shadow active:scale-95 group"
-                                    >
-                                      <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 group-hover:bg-emerald-200">
-                                        <ImageIcon className="w-4 h-4" />
-                                      </div>
-                                      <div className="text-left">
-                                        <span className="block leading-tight">Hình ảnh</span>
-                                        <span className="text-[10px] text-gray-400 font-normal">Ảnh tư liệu, hiện vật</span>
-                                      </div>
-                                    </button>
+                                <UiTooltip content="Hình ảnh: Tải ảnh từ máy tính, dán link Google Drive/Web và cắt chỉnh khung.">
+                                  <button
+                                    type="button"
+                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("image"))}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:border-emerald-400 hover:bg-emerald-50/60 text-stone-700 hover:text-emerald-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <ImageIcon className="w-3.5 h-3.5 text-emerald-600" />
+                                    <span>Hình ảnh</span>
+                                  </button>
+                                </UiTooltip>
 
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("video"));
-                                      }}
-                                      className="p-3 rounded-xl bg-white border border-stone-200 hover:border-red-400 hover:bg-red-50/40 text-stone-700 hover:text-red-900 text-xs font-bold flex items-center gap-2 transition shadow-sm hover:shadow active:scale-95 group"
-                                    >
-                                      <div className="w-7 h-7 rounded-lg bg-red-100 text-red-700 flex items-center justify-center shrink-0 group-hover:bg-red-200">
-                                        <Video className="w-4 h-4" />
-                                      </div>
-                                      <div className="text-left">
-                                        <span className="block leading-tight">Video YouTube</span>
-                                        <span className="text-[10px] text-gray-400 font-normal">Phát video nhúng</span>
-                                      </div>
-                                    </button>
+                                <UiTooltip content="Video YouTube: Nhúng video tư liệu kèm câu hỏi định hướng cho học sinh.">
+                                  <button
+                                    type="button"
+                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("video"))}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:border-red-400 hover:bg-red-50/60 text-stone-700 hover:text-red-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <Video className="w-3.5 h-3.5 text-red-600" />
+                                    <span>Video</span>
+                                  </button>
+                                </UiTooltip>
 
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("embed"));
-                                      }}
-                                      className="p-3 rounded-xl bg-white border border-stone-200 hover:border-purple-400 hover:bg-purple-50/40 text-stone-700 hover:text-purple-900 text-xs font-bold flex items-center gap-2 transition shadow-sm hover:shadow active:scale-95 group"
-                                    >
-                                      <div className="w-7 h-7 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center shrink-0 group-hover:bg-purple-200">
-                                        <ExternalLink className="w-4 h-4" />
-                                      </div>
-                                      <div className="text-left">
-                                        <span className="block leading-tight">Google Form</span>
-                                        <span className="text-[10px] text-gray-400 font-normal">Khảo sát, link nhúng</span>
-                                      </div>
-                                    </button>
+                                <UiTooltip content="Google Form / Link nhúng: Nhúng biểu mẫu khảo sát, trắc nghiệm, Padlet hoặc Canva.">
+                                  <button
+                                    type="button"
+                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("embed"))}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:border-purple-400 hover:bg-purple-50/60 text-stone-700 hover:text-purple-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <ExternalLink className="w-3.5 h-3.5 text-purple-600" />
+                                    <span>Form / Link</span>
+                                  </button>
+                                </UiTooltip>
 
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("resource-list"));
-                                      }}
-                                      className="p-3 rounded-xl bg-white border border-stone-200 hover:border-amber-400 hover:bg-amber-50/40 text-stone-700 hover:text-amber-900 text-xs font-bold flex items-center gap-2 transition shadow-sm hover:shadow active:scale-95 group"
-                                    >
-                                      <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 group-hover:bg-amber-200">
-                                        <Folder className="w-4 h-4" />
-                                      </div>
-                                      <div className="text-left">
-                                        <span className="block leading-tight">Tài liệu / Link</span>
-                                        <span className="text-[10px] text-gray-400 font-normal">PDF, liên kết ngoài</span>
-                                      </div>
-                                    </button>
-                                  </div>
-                                </div>
+                                <UiTooltip content="Tài liệu đính kèm: Danh sách file PDF, tài liệu tham khảo cho học sinh tải về.">
+                                  <button
+                                    type="button"
+                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("resource-list"))}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:border-amber-400 hover:bg-amber-50/60 text-stone-700 hover:text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <Folder className="w-3.5 h-3.5 text-amber-600" />
+                                    <span>Tài liệu</span>
+                                  </button>
+                                </UiTooltip>
 
-                                {/* Hàng 2: THÀNH PHẦN NỘI DUNG (BỐ CỤC CÓ SẴN) */}
-                                <div className="space-y-1.5 pt-2 border-t border-stone-200">
-                                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">
-                                    2. Bố Cục Nội Dung Thiết Kế Sẵn (Content Layouts)
-                                  </span>
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("media-text"));
-                                      }}
-                                      className="p-3 rounded-xl bg-white border border-stone-200 hover:border-amber-400 hover:bg-amber-50/40 text-stone-700 hover:text-amber-900 text-xs font-bold flex items-center gap-2.5 transition shadow-sm hover:shadow active:scale-95 group text-left"
-                                    >
-                                      <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 group-hover:bg-amber-200 text-sm">
-                                        🍱
-                                      </div>
-                                      <div>
-                                        <span className="block leading-tight font-bold">Ảnh + Văn Bản</span>
-                                        <span className="text-[10px] text-gray-400 font-normal">1 Ảnh minh họa + Chữ bên cạnh</span>
-                                      </div>
-                                    </button>
+                                <span className="h-5 w-px bg-stone-300 mx-0.5 hidden sm:inline-block" />
 
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("columns-2"));
-                                      }}
-                                      className="p-3 rounded-xl bg-white border border-stone-200 hover:border-blue-400 hover:bg-blue-50/40 text-stone-700 hover:text-blue-900 text-xs font-bold flex items-center gap-2.5 transition shadow-sm hover:shadow active:scale-95 group text-left"
-                                    >
-                                      <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center shrink-0 group-hover:bg-blue-200 text-sm">
-                                        ⚖️
-                                      </div>
-                                      <div>
-                                        <span className="block leading-tight font-bold">2 Cột Song Song</span>
-                                        <span className="text-[10px] text-gray-400 font-normal">So sánh 2 nội dung / 2 thẻ</span>
-                                      </div>
-                                    </button>
+                                <UiTooltip content="Bố cục Ảnh + Văn bản: Kết hợp 1 hình minh họa bên trái/phải với đoạn phân tích.">
+                                  <button
+                                    type="button"
+                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("media-text"))}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:border-amber-400 hover:bg-amber-50/60 text-stone-700 hover:text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <LayoutPanelLeft className="w-3.5 h-3.5 text-amber-700" />
+                                    <span>Ảnh + Chữ</span>
+                                  </button>
+                                </UiTooltip>
 
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("callout"));
-                                      }}
-                                      className="p-3 rounded-xl bg-white border border-stone-200 hover:border-rose-400 hover:bg-rose-50/40 text-stone-700 hover:text-rose-900 text-xs font-bold flex items-center gap-2.5 transition shadow-sm hover:shadow active:scale-95 group text-left"
-                                    >
-                                      <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-800 flex items-center justify-center shrink-0 group-hover:bg-rose-200 text-sm">
-                                        💬
-                                      </div>
-                                      <div>
-                                        <span className="block leading-tight font-bold">Khung Ghi Chú / Trích Dẫn</span>
-                                        <span className="text-[10px] text-gray-400 font-normal">Hộp trích dẫn danh ngôn nổi bật</span>
-                                      </div>
-                                    </button>
-                                  </div>
-                                </div>
+                                <UiTooltip content="Bố cục 2 cột song song: So sánh hoặc trình bày song song 2 nội dung chính.">
+                                  <button
+                                    type="button"
+                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("columns-2"))}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:border-indigo-400 hover:bg-indigo-50/60 text-stone-700 hover:text-indigo-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <Columns2 className="w-3.5 h-3.5 text-indigo-600" />
+                                    <span>2 Cột</span>
+                                  </button>
+                                </UiTooltip>
+
+                                <UiTooltip content="Khung ghi chú / Trích dẫn: Hộp nổi bật nhấn mạnh danh ngôn hoặc bài học trọng tâm.">
+                                  <button
+                                    type="button"
+                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("callout"))}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:border-rose-400 hover:bg-rose-50/60 text-stone-700 hover:text-rose-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <MessageSquareQuote className="w-3.5 h-3.5 text-rose-600" />
+                                    <span>Trích dẫn</span>
+                                  </button>
+                                </UiTooltip>
+
+                                <UiTooltip content="Mô hình 3D (.glb): Tự tối ưu kích thước, chiếu AR lên bàn và đối sánh nhiều mô hình song song.">
+                                  <button
+                                    type="button"
+                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("model3d"))}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:border-cyan-400 hover:bg-cyan-50/60 text-stone-700 hover:text-cyan-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <Box className="w-3.5 h-3.5 text-cyan-700" />
+                                    <span>Mô hình 3D</span>
+                                  </button>
+                                </UiTooltip>
                               </div>
 
                               {/* 3. Danh sách các khối nội dung (Canvas) */}
                               <div className="space-y-4">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-stone-200 pb-2.5 gap-2">
-                                  <span className="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center gap-2">
-                                    <span>📦 Các Khối Nội Dung Trong Phân Mục ({blocks.length})</span>
+                                <div className="flex flex-wrap items-center justify-between border-b border-stone-200 pb-2 gap-2">
+                                  <span className="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
+                                    <Layers className="w-3.5 h-3.5 text-[#8B1A1A]" />
+                                    <span>Khối nội dung ({blocks.length})</span>
                                   </span>
                                   {blocks.length > 0 && (
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <span className="text-[11px] text-stone-500 font-medium">Thao tác nhanh:</span>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          const updated = blocks.map((b) => ({
-                                            ...b,
-                                            isRequired: true,
-                                            minStudyTime: b.minStudyTime || 30
-                                          }));
-                                          updateReformSection(currentReform.id, secIdx, { blocks: updated });
-                                        }}
-                                        className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold transition flex items-center gap-1 shadow-sm"
-                                        title="Đặt tất cả các khối trong phân mục này thành Bắt buộc học tập"
-                                      >
-                                        <Lock className="w-3 h-3 text-red-600" />
-                                        <span>Đặt tất cả bắt buộc</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          const updated = blocks.map((b) => ({
-                                            ...b,
-                                            isRequired: false
-                                          }));
-                                          updateReformSection(currentReform.id, secIdx, { blocks: updated });
-                                        }}
-                                        className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-700 text-xs font-bold transition flex items-center gap-1 shadow-sm"
-                                        title="Đặt tất cả các khối trong phân mục này thành Tự chọn"
-                                      >
-                                        <BookOpen className="w-3 h-3 text-stone-500" />
-                                        <span>Đặt tất cả tự chọn</span>
-                                      </button>
+                                    <div className="flex items-center gap-1.5">
+                                      <UiTooltip content="Đặt tất cả các khối trong phân mục này thành Bắt buộc học tập (phải đọc đủ giờ)">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const updated = blocks.map((b) => ({
+                                              ...b,
+                                              isRequired: true,
+                                              minStudyTime: b.minStudyTime || 30
+                                            }));
+                                            updateReformSection(currentReform.id, secIdx, { blocks: updated });
+                                          }}
+                                          className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer"
+                                        >
+                                          <Lock className="w-3 h-3 text-red-600" />
+                                          <span>Tất cả bắt buộc</span>
+                                        </button>
+                                      </UiTooltip>
+                                      <UiTooltip content="Đặt tất cả các khối trong phân mục này thành Tự chọn / Đọc thêm">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const updated = blocks.map((b) => ({
+                                              ...b,
+                                              isRequired: false
+                                            }));
+                                            updateReformSection(currentReform.id, secIdx, { blocks: updated });
+                                          }}
+                                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-700 text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer"
+                                        >
+                                          <BookOpen className="w-3 h-3 text-stone-500" />
+                                          <span>Tất cả tự chọn</span>
+                                        </button>
+                                      </UiTooltip>
+                                      <span className="h-4 w-px bg-stone-300 mx-0.5 hidden sm:inline-block" />
+                                      <UiTooltip content="Thu gọn tất cả các khối để dễ xem tổng quan và chọn phần cần chỉnh">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const next = {};
+                                            blocks.forEach((b, idx) => {
+                                              next[b.id || `${secId}-${idx}`] = true;
+                                            });
+                                            setCollapsedBlockIds((prev) => ({ ...prev, ...next }));
+                                          }}
+                                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer"
+                                        >
+                                          <ChevronUp className="w-3 h-3 text-stone-500" />
+                                          <span className="hidden sm:inline">Thu gọn hết</span>
+                                        </button>
+                                      </UiTooltip>
+                                      <UiTooltip content="Mở rộng toàn bộ các khối để chỉnh sửa chi tiết">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const next = {};
+                                            blocks.forEach((b, idx) => {
+                                              next[b.id || `${secId}-${idx}`] = false;
+                                            });
+                                            setCollapsedBlockIds((prev) => ({ ...prev, ...next }));
+                                          }}
+                                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer"
+                                        >
+                                          <ChevronDown className="w-3 h-3 text-stone-500" />
+                                          <span className="hidden sm:inline">Mở hết</span>
+                                        </button>
+                                      </UiTooltip>
                                     </div>
                                   )}
                                 </div>
 
                                 {blocks.length === 0 ? (
-                                  <div className="p-8 text-center bg-stone-50 rounded-2xl border-2 border-dashed border-stone-300 space-y-3">
-                                    <span className="text-3xl block">📑</span>
+                                  <div className="p-8 text-center bg-stone-50 rounded-2xl border-2 border-dashed border-stone-300 space-y-2">
+                                    <Layers className="w-8 h-8 text-stone-400 mx-auto" />
                                     <p className="text-xs font-bold uppercase tracking-wide text-stone-600">
-                                      Chưa có khối nội dung nào trong phân mục này
+                                      Chưa có khối nội dung nào
                                     </p>
                                     <p className="text-xs text-gray-500 max-w-md mx-auto">
-                                      Hãy bấm vào các nút trên thanh công cụ phía trên để chèn Hộp văn bản, Hình ảnh, Video YouTube hoặc Bố cục thiết kế sẵn!
+                                      Chọn một loại khối trên thanh công cụ phía trên để bắt đầu biên soạn.
                                     </p>
                                   </div>
                                 ) : (
-                                  <div className="space-y-5">
-                                    {blocks.map((block, bIdx) => (
+                                  <div className="space-y-3">
+                                    {blocks.map((block, bIdx) => {
+                                      const supportsTextTypo = ["text", "media-text", "callout"].includes(block.type);
+                                      const blockKey = block.id || `${secId}-${bIdx}`;
+                                      const isCollapsed = Boolean(collapsedBlockIds[blockKey]);
+                                      const rawPreview =
+                                        block.title ||
+                                        stripRichHtml(
+                                          block.content ||
+                                            block.col1?.content ||
+                                            block.caption ||
+                                            block.description ||
+                                            block.url ||
+                                            ""
+                                        );
+                                      const summaryPreview =
+                                        rawPreview && rawPreview.length > 55
+                                          ? `${rawPreview.slice(0, 55)}…`
+                                          : rawPreview;
+                                      const isInsertMenuOpen = insertAfterMenuKey === blockKey;
+
+                                      return (
+                                      <React.Fragment key={blockKey}>
                                       <div
-                                        key={block.id || bIdx}
-                                        className={`bg-white rounded-2xl border-2 shadow-sm p-5 space-y-4 transition-all group/block ${
+                                        className={`bg-white rounded-2xl border border-l-4 shadow-sm transition-colors group/block ${
+                                          isCollapsed ? "px-4 py-3" : "p-4 sm:p-5 space-y-3.5"
+                                        } ${
                                           block.isRequired
-                                            ? "border-red-200 hover:border-red-400 ring-1 ring-red-100"
-                                            : "border-stone-200/90 hover:border-amber-400/80"
+                                            ? "border-red-200 border-l-red-600 hover:border-red-400 ring-1 ring-red-100"
+                                            : "border-stone-200/90 border-l-[#8B1A1A] hover:border-amber-400/80"
                                         }`}
                                       >
-                                        {/* Block header bar */}
-                                        <div className="flex items-center justify-between border-b border-stone-200 pb-3">
-                                          <div className="flex items-center gap-2">
-                                            <span className="text-stone-400 font-mono text-xs">#{bIdx + 1}</span>
-                                            <span
-                                              className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${
-                                                block.type === "text"
-                                                  ? "bg-blue-100 text-blue-900"
-                                                  : block.type === "image"
-                                                  ? "bg-emerald-100 text-emerald-900"
-                                                  : block.type === "video"
-                                                  ? "bg-red-100 text-red-900"
-                                                  : block.type === "media-text"
-                                                  ? "bg-amber-100 text-amber-900"
-                                                  : block.type === "columns-2"
-                                                  ? "bg-indigo-100 text-indigo-900"
-                                                  : block.type === "callout"
-                                                  ? "bg-rose-100 text-rose-900"
-                                                  : block.type === "embed"
-                                                  ? "bg-purple-100 text-purple-900 border border-purple-200"
-                                                  : "bg-stone-100 text-stone-800"
-                                              }`}
-                                            >
-                                              {block.type === "text"
-                                                ? "Tt Hộp văn bản"
-                                                : block.type === "image"
-                                                ? "🖼️ Hình ảnh"
-                                                : block.type === "video"
-                                                ? "🎬 Video YouTube"
-                                                : block.type === "media-text"
-                                                ? "🍱 Bố cục Ảnh + Chữ"
-                                                : block.type === "columns-2"
-                                                ? "⚖️ Bố cục 2 Cột"
-                                                : block.type === "callout"
-                                                ? "💬 Khung Ghi Chú / Trích Dẫn"
-                                                : block.type === "embed"
-                                                ? "📋 Google Form / Link Ngoài"
-                                                : "📁 Danh mục Tài liệu"}
-                                            </span>
-                                            {block.title && (
-                                              <span className="text-xs font-bold text-stone-700 truncate max-w-[200px] sm:max-w-[320px]">
-                                                • {block.title}
-                                              </span>
-                                            )}
-                                          </div>
-
-                                          {/* Actions: Move Up, Move Down, Delete */}
-                                          <div className="flex items-center gap-1.5">
-                                            <button
-                                              type="button"
-                                              disabled={bIdx === 0}
-                                              onClick={() => moveReformSectionBlock(currentReform.id, secIdx, block.id, "up")}
-                                              className={`p-1.5 rounded-lg border text-xs font-bold transition flex items-center gap-1 ${
-                                                bIdx === 0
-                                                  ? "text-stone-300 border-stone-200 cursor-not-allowed"
-                                                  : "text-stone-700 border-stone-300 hover:bg-stone-100"
-                                              }`}
-                                              title="Di chuyển lên trên"
-                                            >
-                                              <ArrowUp className="w-3.5 h-3.5" />
-                                              <span className="hidden sm:inline text-[11px]">Lên</span>
-                                            </button>
-
-                                            <button
-                                              type="button"
-                                              disabled={bIdx === blocks.length - 1}
-                                              onClick={() => moveReformSectionBlock(currentReform.id, secIdx, block.id, "down")}
-                                              className={`p-1.5 rounded-lg border text-xs font-bold transition flex items-center gap-1 ${
-                                                bIdx === blocks.length - 1
-                                                  ? "text-stone-300 border-stone-200 cursor-not-allowed"
-                                                  : "text-stone-700 border-stone-300 hover:bg-stone-100"
-                                              }`}
-                                              title="Di chuyển xuống dưới"
-                                            >
-                                              <ArrowDown className="w-3.5 h-3.5" />
-                                              <span className="hidden sm:inline text-[11px]">Xuống</span>
-                                            </button>
-
-                                            <button
-                                              type="button"
-                                              onClick={() => deleteReformSectionBlock(currentReform.id, secIdx, block.id)}
-                                              className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 text-xs font-bold transition flex items-center gap-1"
-                                              title="Xóa khối nội dung này"
-                                            >
-                                              <Trash2 className="w-3.5 h-3.5" />
-                                              <span className="hidden sm:inline text-[11px]">Xóa</span>
-                                            </button>
-                                          </div>
-                                        </div>
-
-                                        {/* LMS Mandatory & Sequential Tracking Settings */}
+                                        {/* Block header bar tinh gọn: Loại khối + Tóm tắt + Nút ẩn/hiện + Chế độ học + Icon thao tác */}
                                         <div
-                                          className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                                            block.isRequired
-                                              ? "bg-red-50/80 border-red-200 text-red-950"
-                                              : "bg-stone-50 border-stone-200 text-stone-600"
+                                          className={`flex flex-wrap items-center justify-between gap-2 ${
+                                            isCollapsed ? "" : "border-b border-stone-100 pb-3"
                                           }`}
                                         >
-                                          <div className="flex items-center gap-2.5">
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                const nextRequired = !block.isRequired;
-                                                updateReformSectionBlock(currentReform.id, secIdx, block.id, {
-                                                  isRequired: nextRequired,
-                                                  minStudyTime: block.minStudyTime || 30
-                                                });
-                                              }}
-                                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-sm ${
-                                                block.isRequired
-                                                  ? "bg-[#8B1A1A] hover:bg-red-800 text-white shadow-red-200"
-                                                  : "bg-white hover:bg-stone-100 text-stone-600 border border-stone-300"
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setCollapsedBlockIds((prev) => ({
+                                                ...prev,
+                                                [blockKey]: !isCollapsed
+                                              }))
+                                            }
+                                            className="flex items-center gap-2 min-w-0 text-left cursor-pointer group/hdr"
+                                            title={isCollapsed ? "Bấm để mở rộng khối này" : "Bấm để thu gọn khối này"}
+                                          >
+                                            <span className="text-stone-400 font-mono text-xs shrink-0">#{bIdx + 1}</span>
+                                            <span
+                                              className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 shrink-0 ${
+                                                block.type === "text"
+                                                  ? "bg-blue-50 text-blue-800 border border-blue-200"
+                                                  : block.type === "image"
+                                                  ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                                  : block.type === "video"
+                                                  ? "bg-red-50 text-red-800 border border-red-200"
+                                                  : block.type === "media-text"
+                                                  ? "bg-amber-50 text-amber-800 border border-amber-200"
+                                                  : block.type === "columns-2"
+                                                  ? "bg-indigo-50 text-indigo-800 border border-indigo-200"
+                                                  : block.type === "callout"
+                                                  ? "bg-rose-50 text-rose-800 border border-rose-200"
+                                                  : block.type === "embed"
+                                                  ? "bg-purple-50 text-purple-800 border border-purple-200"
+                                                  : block.type === "model3d"
+                                                  ? "bg-cyan-50 text-cyan-800 border border-cyan-200"
+                                                  : "bg-stone-100 text-stone-800 border border-stone-200"
                                               }`}
                                             >
-                                              {block.isRequired ? (
-                                                <>
-                                                  <Lock className="w-3.5 h-3.5 text-amber-300" />
-                                                  <span>🔴 Bắt Buộc Học Tập</span>
-                                                </>
-                                              ) : (
-                                                <>
-                                                  <BookOpen className="w-3.5 h-3.5 text-stone-400" />
-                                                  <span>⚪ Tự Chọn / Đọc Thêm</span>
-                                                </>
+                                              {block.type === "text" && <><Type className="w-3 h-3" /><span>Văn bản</span></>}
+                                              {block.type === "image" && <><ImageIcon className="w-3 h-3" /><span>Hình ảnh</span></>}
+                                              {block.type === "video" && <><Video className="w-3 h-3" /><span>Video</span></>}
+                                              {block.type === "media-text" && <><LayoutPanelLeft className="w-3 h-3" /><span>Ảnh + Chữ</span></>}
+                                              {block.type === "columns-2" && <><Columns2 className="w-3 h-3" /><span>2 Cột</span></>}
+                                              {block.type === "callout" && <><MessageSquareQuote className="w-3 h-3" /><span>Trích dẫn</span></>}
+                                              {block.type === "embed" && <><ExternalLink className="w-3 h-3" /><span>Form / Link</span></>}
+                                              {block.type === "model3d" && <><Box className="w-3 h-3" /><span>Mô hình 3D</span></>}
+                                              {!["text", "image", "video", "media-text", "columns-2", "callout", "embed", "model3d"].includes(block.type) && (
+                                                <><Folder className="w-3 h-3" /><span>Tài liệu</span></>
                                               )}
-                                            </button>
-
-                                            <div className="text-[11px] leading-tight">
-                                              {block.isRequired ? (
-                                                <span className="font-semibold text-red-800 block">
-                                                  Học sinh phải đọc hết thời gian & bấm xác nhận mới mở khóa nội dung tiếp theo.
-                                                </span>
-                                              ) : (
-                                                <span className="text-stone-500 block">
-                                                  Khối đọc tham khảo tự chọn, không tính giờ và không khóa các nội dung sau.
-                                                </span>
-                                              )}
-                                            </div>
-                                          </div>
-
-                                          {/* Timer settings when mandatory */}
-                                          {block.isRequired && (
-                                            <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-red-200 shadow-sm shrink-0">
-                                              <Clock className="w-3.5 h-3.5 text-red-600 shrink-0" />
-                                              <span className="text-xs font-bold text-stone-700 whitespace-nowrap">
-                                                Thời gian tối thiểu:
+                                            </span>
+                                            {summaryPreview && (
+                                              <span className="text-xs font-semibold text-stone-600 group-hover/hdr:text-[#8B1A1A] truncate max-w-[160px] sm:max-w-[280px] transition-colors">
+                                                {summaryPreview}
                                               </span>
-                                              <div className="flex items-center gap-1">
-                                                <input
-                                                  type="number"
-                                                  min="5"
-                                                  max="600"
-                                                  step="5"
-                                                  value={block.minStudyTime || 30}
-                                                  onChange={(e) => {
-                                                    const val = Math.max(5, parseInt(e.target.value) || 10);
-                                                    updateReformSectionBlock(currentReform.id, secIdx, block.id, { minStudyTime: val });
-                                                  }}
-                                                  className="w-14 px-2 py-0.5 rounded border border-red-300 text-xs font-bold text-center text-red-700 focus:outline-none focus:ring-1 focus:ring-red-500"
-                                                />
-                                                <span className="text-xs font-bold text-stone-500">giây</span>
-                                              </div>
+                                            )}
+                                          </button>
 
-                                              <div className="hidden lg:flex items-center gap-1 border-l border-stone-200 pl-2">
-                                                {[15, 30, 45, 60, 90, 120].map((sec) => (
-                                                  <button
-                                                    key={sec}
-                                                    type="button"
-                                                    onClick={() => updateReformSectionBlock(currentReform.id, secIdx, block.id, { minStudyTime: sec })}
-                                                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition ${
-                                                      (block.minStudyTime || 30) === sec
-                                                        ? "bg-red-600 text-white"
-                                                        : "bg-stone-100 hover:bg-stone-200 text-stone-600"
-                                                    }`}
-                                                  >
-                                                    {sec}s
-                                                  </button>
-                                                ))}
-                                              </div>
-                                            </div>
-                                          )}
+                                          {/* Cụm công cụ: Chế độ Bắt buộc/Tự chọn + Đếm giây + Icon thao tác */}
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            <UiTooltip
+                                              content={
+                                                block.isRequired
+                                                  ? "Bắt buộc: Học sinh phải đọc hết thời gian và bấm xác nhận mới mở khóa phần sau"
+                                                  : "Tự chọn: Khối đọc thêm, không tính giờ và không khóa nội dung tiếp theo"
+                                              }
+                                            >
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  const nextRequired = !block.isRequired;
+                                                  updateReformSectionBlock(currentReform.id, secIdx, block.id, {
+                                                    isRequired: nextRequired,
+                                                    minStudyTime: block.minStudyTime || 30
+                                                  });
+                                                }}
+                                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer ${
+                                                  block.isRequired
+                                                    ? "bg-[#8B1A1A] hover:bg-red-800 text-white"
+                                                    : "bg-stone-100 hover:bg-stone-200 text-stone-600 border border-stone-200"
+                                                }`}
+                                              >
+                                                {block.isRequired ? (
+                                                  <>
+                                                    <Lock className="w-3 h-3 text-amber-300" />
+                                                    <span>Bắt buộc</span>
+                                                  </>
+                                                ) : (
+                                                  <>
+                                                    <BookOpen className="w-3 h-3 text-stone-400" />
+                                                    <span>Tự chọn</span>
+                                                  </>
+                                                )}
+                                              </button>
+                                            </UiTooltip>
+
+                                            {block.isRequired && (
+                                              <UiTooltip content="Thời gian tối thiểu (giây) học sinh cần đọc khối này">
+                                                <div className="flex items-center gap-1 bg-red-50 px-2 py-0.5 rounded-lg border border-red-200">
+                                                  <Clock className="w-3 h-3 text-red-600 shrink-0" />
+                                                  <input
+                                                    type="number"
+                                                    min="5"
+                                                    max="600"
+                                                    step="5"
+                                                    value={block.minStudyTime || 30}
+                                                    onChange={(e) => {
+                                                      const val = Math.max(5, parseInt(e.target.value) || 10);
+                                                      updateReformSectionBlock(currentReform.id, secIdx, block.id, { minStudyTime: val });
+                                                    }}
+                                                    className="w-11 bg-transparent text-[11px] font-bold text-center text-red-700 focus:outline-none"
+                                                  />
+                                                  <span className="text-[10px] font-bold text-red-500">s</span>
+                                                </div>
+                                              </UiTooltip>
+                                            )}
+
+                                            {supportsTextTypo && (
+                                              <UiTooltip content="Đổi Font, Cỡ chữ & Màu sắc mặc định của khối này (Mẹo: Bôi đen chữ + chuột phải)">
+                                                <button
+                                                  type="button"
+                                                  onClick={(e) => {
+                                                    const rect = e.currentTarget.getBoundingClientRect();
+                                                    setBlockTypoMenu({
+                                                      position: { x: rect.left - 220, y: rect.bottom + 8 },
+                                                      reformId: currentReform.id,
+                                                      secIdx,
+                                                      block
+                                                    });
+                                                  }}
+                                                  aria-label="Định dạng font và màu khối"
+                                                  className="p-1.5 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-800 transition-colors cursor-pointer"
+                                                >
+                                                  <Palette className="w-3.5 h-3.5" />
+                                                </button>
+                                              </UiTooltip>
+                                            )}
+
+                                            <UiTooltip content="Di chuyển khối lên trên">
+                                              <button
+                                                type="button"
+                                                disabled={bIdx === 0}
+                                                onClick={() => moveReformSectionBlock(currentReform.id, secIdx, block.id, "up")}
+                                                aria-label="Di chuyển lên"
+                                                className={`p-1.5 rounded-lg border transition-colors ${
+                                                  bIdx === 0
+                                                    ? "text-stone-300 border-stone-200 cursor-not-allowed"
+                                                    : "text-stone-600 border-stone-200 hover:bg-stone-100 cursor-pointer"
+                                                }`}
+                                              >
+                                                <ArrowUp className="w-3.5 h-3.5" />
+                                              </button>
+                                            </UiTooltip>
+
+                                            <UiTooltip content="Di chuyển khối xuống dưới">
+                                              <button
+                                                type="button"
+                                                disabled={bIdx === blocks.length - 1}
+                                                onClick={() => moveReformSectionBlock(currentReform.id, secIdx, block.id, "down")}
+                                                aria-label="Di chuyển xuống"
+                                                className={`p-1.5 rounded-lg border transition-colors ${
+                                                  bIdx === blocks.length - 1
+                                                    ? "text-stone-300 border-stone-200 cursor-not-allowed"
+                                                    : "text-stone-600 border-stone-200 hover:bg-stone-100 cursor-pointer"
+                                                }`}
+                                              >
+                                                <ArrowDown className="w-3.5 h-3.5" />
+                                              </button>
+                                            </UiTooltip>
+
+                                            <UiTooltip content={isCollapsed ? "Mở rộng để xem & chỉnh sửa nội dung khối này" : "Thu gọn khối này để dễ theo dõi tổng thể"}>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setCollapsedBlockIds((prev) => ({
+                                                    ...prev,
+                                                    [blockKey]: !isCollapsed
+                                                  }))
+                                                }
+                                                aria-label={isCollapsed ? "Mở rộng khối" : "Thu gọn khối"}
+                                                className={`px-2 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+                                                  isCollapsed
+                                                    ? "bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100"
+                                                    : "bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100"
+                                                }`}
+                                              >
+                                                {isCollapsed ? (
+                                                  <>
+                                                    <ChevronDown className="w-3.5 h-3.5" />
+                                                    <span className="hidden sm:inline">Hiện</span>
+                                                  </>
+                                                ) : (
+                                                  <>
+                                                    <ChevronUp className="w-3.5 h-3.5" />
+                                                    <span className="hidden sm:inline">Ẩn</span>
+                                                  </>
+                                                )}
+                                              </button>
+                                            </UiTooltip>
+
+                                            <UiTooltip align="right" content="Xóa khối nội dung này">
+                                              <button
+                                                type="button"
+                                                onClick={() => deleteReformSectionBlock(currentReform.id, secIdx, block.id)}
+                                                aria-label="Xóa khối"
+                                                className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 transition-colors cursor-pointer"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                              </button>
+                                            </UiTooltip>
+                                          </div>
                                         </div>
 
-                                        {/* Block Fields Editing */}
+                                        {/* Block Fields Editing (ẩn khi thu gọn) */}
+                                        {!isCollapsed && (
+                                          <div className="space-y-3.5">
                                         {/* 1. TEXT BLOCK */}
                                         {block.type === "text" && (
                                           <div className="space-y-3">
                                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                               <div className="sm:col-span-2">
-                                                <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
-                                                  Tiêu Đề Đoạn Văn (Tùy chọn)
-                                                </label>
-                                                <input
-                                                  type="text"
+                                                <div className="flex items-center justify-between mb-1">
+                                                  <label className="text-[11px] font-bold uppercase text-gray-600">
+                                                    Tiêu Đề Đoạn Văn
+                                                  </label>
+                                                  <UiTooltip content="Chuột phải vào ô tiêu đề để đổi Font & Màu chữ tiêu đề">
+                                                    <MousePointerClick className="w-3 h-3 text-stone-400 hover:text-[#8B1A1A] cursor-help" />
+                                                  </UiTooltip>
+                                                </div>
+                                                <ContextEditableInput
                                                   value={block.title || ""}
                                                   onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { title: e.target.value })}
                                                   placeholder="Ví dụ: Khủng hoảng trầm trọng cuối triều Trần..."
                                                   className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A]"
+                                                  fontValue={block.headingFont || tabTypography.headingFont}
+                                                  colorValue={block.headingColor || tabTypography.headingColor || "#8B1A1A"}
+                                                  onFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
+                                                  onColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
                                                 />
                                               </div>
                                               <div>
@@ -4791,36 +4517,36 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                             </div>
 
                                             <div>
-                                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
-                                                Nội Dung Văn Bản Chi Tiết
-                                              </label>
-                                              <textarea
-                                                rows="4"
+                                              <div className="flex items-center justify-between mb-1">
+                                                <label className="text-[11px] font-bold uppercase text-gray-600">
+                                                  Nội Dung Chi Tiết
+                                                </label>
+                                                <UiTooltip content="Bôi đen đoạn text bất kỳ rồi bấm chuột phải để đổi Font, Cỡ chữ & Màu sắc">
+                                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-stone-400 hover:text-[#8B1A1A] cursor-help">
+                                                    <MousePointerClick className="w-3 h-3" />
+                                                    <span>Bôi đen + chuột phải</span>
+                                                  </span>
+                                                </UiTooltip>
+                                              </div>
+                                              <RichTextContextEditor
+                                                rows={4}
                                                 value={block.content || ""}
-                                                onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { content: e.target.value })}
+                                                onChange={(val) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { content: val })}
                                                 placeholder="Nhập nội dung bài giảng..."
-                                                className="w-full px-3 py-2 rounded-lg border border-gray-300 text-xs sm:text-sm leading-relaxed focus:outline-none focus:border-[#8B1A1A]"
+                                                className="text-xs sm:text-sm"
                                                 style={{
                                                   fontFamily: getFontFamilyCss(block.descFont || tabTypography.descFont),
+                                                  fontSize: block.fontSize || tabTypography.descSize || "16px",
                                                   color: block.textColor || tabTypography.descColor || "#1E293B"
                                                 }}
+                                                blockFont={block.descFont || tabTypography.descFont}
+                                                blockSize={block.fontSize || tabTypography.descSize || "16px"}
+                                                blockColor={block.textColor || tabTypography.descColor || "#1E293B"}
+                                                onBlockFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { descFont: f })}
+                                                onBlockSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { fontSize: sz })}
+                                                onBlockColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { textColor: c })}
                                               />
                                             </div>
-
-                                            {/* Tinh chỉnh Phông chữ & Màu sắc trực tiếp cho khối văn bản */}
-                                            <InlineTypographyToolbar
-                                              title="Phông & Màu sắc đoạn văn này"
-                                              headingFont={block.headingFont || tabTypography.headingFont}
-                                              onHeadingFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
-                                              headingColor={block.headingColor || tabTypography.headingColor}
-                                              onHeadingColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
-                                              descFont={block.descFont || tabTypography.descFont}
-                                              onDescFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { descFont: f })}
-                                              descColor={block.textColor || tabTypography.descColor}
-                                              onDescColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { textColor: c })}
-                                              fontSize={block.fontSize || tabTypography.descSize || "16px"}
-                                              onFontSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { fontSize: sz })}
-                                            />
                                           </div>
                                         )}
 
@@ -4963,47 +4689,57 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                             </div>
 
                                             <div>
-                                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
-                                                Tiêu Đề Khối
-                                              </label>
-                                              <input
-                                                type="text"
+                                              <div className="flex items-center justify-between mb-1">
+                                                <label className="text-[11px] font-bold uppercase text-gray-600">
+                                                  Tiêu Đề Khối
+                                                </label>
+                                                <UiTooltip content="Chuột phải vào tiêu đề để đổi Font & Màu chữ">
+                                                  <MousePointerClick className="w-3 h-3 text-stone-400 hover:text-[#8B1A1A] cursor-help" />
+                                                </UiTooltip>
+                                              </div>
+                                              <ContextEditableInput
                                                 value={block.title || ""}
                                                 onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { title: e.target.value })}
                                                 placeholder="Tiêu đề hiện vật / di tích..."
                                                 className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A]"
+                                                fontValue={block.headingFont || tabTypography.headingFont}
+                                                colorValue={block.headingColor || tabTypography.headingColor || "#8B1A1A"}
+                                                onFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
+                                                onColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
                                               />
                                             </div>
 
                                             <div>
-                                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
-                                                Nội Dung Phân Tích Kèm Theo
-                                              </label>
-                                              <textarea
-                                                rows="3"
+                                              <div className="flex items-center justify-between mb-1">
+                                                <label className="text-[11px] font-bold uppercase text-gray-600">
+                                                  Nội Dung Phân Tích
+                                                </label>
+                                                <UiTooltip content="Bôi đen đoạn text bất kỳ rồi chuột phải để đổi Font, Cỡ chữ & Màu sắc">
+                                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-stone-400 hover:text-[#8B1A1A] cursor-help">
+                                                    <MousePointerClick className="w-3 h-3" />
+                                                    <span>Bôi đen + chuột phải</span>
+                                                  </span>
+                                                </UiTooltip>
+                                              </div>
+                                              <RichTextContextEditor
+                                                rows={3}
                                                 value={block.content || ""}
-                                                onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { content: e.target.value })}
+                                                onChange={(val) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { content: val })}
                                                 placeholder="Nội dung phân tích..."
-                                                className="w-full px-3 py-2 rounded-lg border border-gray-300 text-xs sm:text-sm leading-relaxed focus:outline-none focus:border-[#8B1A1A]"
+                                                className="text-xs sm:text-sm"
                                                 style={{
                                                   fontFamily: getFontFamilyCss(block.descFont || tabTypography.descFont),
+                                                  fontSize: block.fontSize || tabTypography.descSize || "16px",
                                                   color: block.textColor || tabTypography.descColor || "#334155"
                                                 }}
+                                                blockFont={block.descFont || tabTypography.descFont}
+                                                blockSize={block.fontSize || tabTypography.descSize || "16px"}
+                                                blockColor={block.textColor || tabTypography.descColor || "#334155"}
+                                                onBlockFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { descFont: f })}
+                                                onBlockSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { fontSize: sz })}
+                                                onBlockColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { textColor: c })}
                                               />
                                             </div>
-
-                                            {/* Tùy biến Phông & Màu sắc cho Khối Ảnh + Chữ */}
-                                            <InlineTypographyToolbar
-                                              title="Phông & Màu sắc khối Ảnh + Chữ này"
-                                              headingFont={block.headingFont || tabTypography.headingFont}
-                                              onHeadingFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
-                                              headingColor={block.headingColor || tabTypography.headingColor}
-                                              onHeadingColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
-                                              descFont={block.descFont || tabTypography.descFont}
-                                              onDescFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { descFont: f })}
-                                              descColor={block.textColor || tabTypography.descColor}
-                                              onDescColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { textColor: c })}
-                                            />
                                           </div>
                                         )}
 
@@ -5043,16 +4779,22 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                   />
                                                 </div>
                                                 <div>
-                                                  <label className="block text-[10px] font-bold uppercase text-stone-600 mb-0.5">Nội Dung</label>
-                                                  <textarea
-                                                    rows="4"
+                                                  <div className="flex items-center justify-between mb-0.5">
+                                                    <label className="text-[10px] font-bold uppercase text-stone-600">Nội Dung</label>
+                                                    <UiTooltip content="Bôi đen đoạn text rồi chuột phải để đổi Font, Cỡ & Màu">
+                                                      <MousePointerClick className="w-3 h-3 text-stone-400 hover:text-[#8B1A1A] cursor-help" />
+                                                    </UiTooltip>
+                                                  </div>
+                                                  <RichTextContextEditor
+                                                    rows={4}
                                                     value={block.col1?.content || ""}
-                                                    onChange={(e) => {
+                                                    onChange={(val) => {
                                                       updateReformSectionBlock(currentReform.id, secIdx, block.id, {
-                                                        col1: { ...(block.col1 || {}), content: e.target.value }
+                                                        col1: { ...(block.col1 || {}), content: val }
                                                       });
                                                     }}
-                                                    className="w-full px-2.5 py-1.5 rounded border border-gray-300 text-xs leading-relaxed"
+                                                    placeholder="Nhập nội dung cột 1..."
+                                                    className="text-xs"
                                                   />
                                                 </div>
                                               </div>
@@ -5089,16 +4831,22 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                   />
                                                 </div>
                                                 <div>
-                                                  <label className="block text-[10px] font-bold uppercase text-stone-600 mb-0.5">Nội Dung</label>
-                                                  <textarea
-                                                    rows="4"
+                                                  <div className="flex items-center justify-between mb-0.5">
+                                                    <label className="text-[10px] font-bold uppercase text-stone-600">Nội Dung</label>
+                                                    <UiTooltip content="Bôi đen đoạn text rồi chuột phải để đổi Font, Cỡ & Màu">
+                                                      <MousePointerClick className="w-3 h-3 text-stone-400 hover:text-[#8B1A1A] cursor-help" />
+                                                    </UiTooltip>
+                                                  </div>
+                                                  <RichTextContextEditor
+                                                    rows={4}
                                                     value={block.col2?.content || ""}
-                                                    onChange={(e) => {
+                                                    onChange={(val) => {
                                                       updateReformSectionBlock(currentReform.id, secIdx, block.id, {
-                                                        col2: { ...(block.col2 || {}), content: e.target.value }
+                                                        col2: { ...(block.col2 || {}), content: val }
                                                       });
                                                     }}
-                                                    className="w-full px-2.5 py-1.5 rounded border border-gray-300 text-xs leading-relaxed"
+                                                    placeholder="Nhập nội dung cột 2..."
+                                                    className="text-xs"
                                                   />
                                                 </div>
                                               </div>
@@ -5111,15 +4859,23 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                           <div className="space-y-3">
                                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                               <div className="sm:col-span-2">
-                                                <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
-                                                  Tiêu Đề Khung Ghi Chú / Lời Căn Dặn
-                                                </label>
-                                                <input
-                                                  type="text"
+                                                <div className="flex items-center justify-between mb-1">
+                                                  <label className="text-[11px] font-bold uppercase text-gray-600">
+                                                    Tiêu Đề Khung Ghi Chú
+                                                  </label>
+                                                  <UiTooltip content="Chuột phải vào tiêu đề để đổi Font & Màu chữ">
+                                                    <MousePointerClick className="w-3 h-3 text-stone-400 hover:text-[#8B1A1A] cursor-help" />
+                                                  </UiTooltip>
+                                                </div>
+                                                <ContextEditableInput
                                                   value={block.title || ""}
                                                   onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { title: e.target.value })}
                                                   placeholder="Lời Căn Dặn Của Tiền Nhân..."
                                                   className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A]"
+                                                  fontValue={block.headingFont || tabTypography.headingFont}
+                                                  colorValue={block.headingColor || "#8B1A1A"}
+                                                  onFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
+                                                  onColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
                                                 />
                                               </div>
                                               <div>
@@ -5140,36 +4896,36 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                             </div>
 
                                             <div>
-                                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
-                                                Nội Dung Trích Dẫn / Lời Dặn
-                                              </label>
-                                              <textarea
-                                                rows="3"
+                                              <div className="flex items-center justify-between mb-1">
+                                                <label className="text-[11px] font-bold uppercase text-gray-600">
+                                                  Nội Dung Trích Dẫn / Lời Dặn
+                                                </label>
+                                                <UiTooltip content="Bôi đen đoạn text bất kỳ rồi chuột phải để đổi Font, Cỡ chữ & Màu sắc">
+                                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-stone-400 hover:text-[#8B1A1A] cursor-help">
+                                                    <MousePointerClick className="w-3 h-3" />
+                                                    <span>Bôi đen + chuột phải</span>
+                                                  </span>
+                                                </UiTooltip>
+                                              </div>
+                                              <RichTextContextEditor
+                                                rows={3}
                                                 value={block.content || ""}
-                                                onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { content: e.target.value })}
+                                                onChange={(val) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { content: val })}
                                                 placeholder="Nhập câu nói bất hủ, bài học lịch sử..."
-                                                className="w-full px-3 py-2 rounded-lg border border-gray-300 text-xs italic leading-relaxed focus:outline-none focus:border-[#8B1A1A]"
+                                                className="text-xs italic"
                                                 style={{
                                                   fontFamily: getFontFamilyCss(block.fontFamily || "serif"),
+                                                  fontSize: block.fontSize || "15px",
                                                   color: block.textColor || "#1E293B"
                                                 }}
+                                                blockFont={block.fontFamily || "serif"}
+                                                blockSize={block.fontSize || "15px"}
+                                                blockColor={block.textColor || "#1E293B"}
+                                                onBlockFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { fontFamily: f })}
+                                                onBlockSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { fontSize: sz })}
+                                                onBlockColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { textColor: c })}
                                               />
                                             </div>
-
-                                            {/* Tùy biến Phông & Màu sắc cho Khung Ghi Chú / Trích Dẫn */}
-                                            <InlineTypographyToolbar
-                                              title="Phông & Màu sắc khung ghi chú này"
-                                              headingFont={block.headingFont || tabTypography.headingFont}
-                                              onHeadingFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
-                                              headingColor={block.headingColor || "#8B1A1A"}
-                                              onHeadingColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
-                                              descFont={block.fontFamily || "serif"}
-                                              onDescFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { fontFamily: f })}
-                                              descColor={block.textColor || "#1E293B"}
-                                              onDescColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { textColor: c })}
-                                              fontSize={block.fontSize || "15px"}
-                                              onFontSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { fontSize: sz })}
-                                            />
                                           </div>
                                         )}
 
@@ -5351,19 +5107,20 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                               />
                                             </div>
 
-                                            {/* Live Iframe Preview trong CMS */}
+                                            {/* Live Iframe Preview trong CMS (Vùng Demo Hiển Thị) */}
                                             {block.url && (
-                                              <div className="pt-2">
-                                                <div className="flex items-center justify-between pb-1.5">
-                                                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 flex items-center gap-1.5">
-                                                    <span>👁️ Xem trước khung biểu mẫu trực tiếp ({block.height || 600}px)</span>
+                                              <div className="mt-2 p-3 rounded-xl bg-emerald-50/45 border-2 border-dashed border-emerald-400/75 space-y-2">
+                                                <div className="flex items-center justify-between">
+                                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-bold uppercase tracking-wider">
+                                                    <Eye className="w-3 h-3" />
+                                                    <span>Xem Trước Hiển Thị ({block.height || 600}px)</span>
                                                   </span>
-                                                  <span className="text-[10px] text-gray-400 font-mono">
-                                                    Iframe Preview
+                                                  <span className="text-[10px] text-emerald-800 font-semibold font-mono">
+                                                    Demo Iframe
                                                   </span>
                                                 </div>
                                                 <div
-                                                  className="w-full rounded-xl overflow-hidden border-2 border-purple-200 shadow-inner bg-stone-100 relative"
+                                                  className="w-full rounded-xl overflow-hidden border border-emerald-200 shadow-inner bg-white relative"
                                                   style={{ height: `${Math.min(block.height || 600, 480)}px` }}
                                                 >
                                                   <iframe
@@ -5377,54 +5134,206 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                             )}
                                           </div>
                                         )}
+                                            {/* 8. MODEL 3D BLOCK (.GLB + AR + COMPARE) */}
+                                        {block.type === "model3d" && (
+                                          <Model3DBlockEditor
+                                            block={block}
+                                            onUpdateBlock={(patch) =>
+                                              updateReformSectionBlock(currentReform.id, secIdx, block.id, patch)
+                                            }
+                                          />
+                                        )}
+                                          </div>
+                                        )}
                                       </div>
-                                    ))}
+
+                                      {/* Thanh (+) chèn khối ngay bên dưới khối hiện tại */}
+                                      <div className="relative py-0.5">
+                                        {!isInsertMenuOpen ? (
+                                          <div className="relative flex items-center justify-center group/inserter">
+                                            <div className="absolute inset-x-0 top-1/2 h-px bg-stone-200/80 group-hover/inserter:bg-amber-300 transition-colors" />
+                                            <UiTooltip content={`Bấm để chèn thêm khối mới ngay dưới khối #${bIdx + 1}`}>
+                                              <button
+                                                type="button"
+                                                onClick={() => setInsertAfterMenuKey(blockKey)}
+                                                className="relative z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white hover:bg-amber-50 border border-stone-200 hover:border-amber-400 text-stone-500 hover:text-[#8B1A1A] text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
+                                              >
+                                                <Plus className="w-3.5 h-3.5" />
+                                                <span>Chèn tại đây</span>
+                                              </button>
+                                            </UiTooltip>
+                                          </div>
+                                        ) : (
+                                          <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-300 flex flex-wrap items-center justify-between gap-2 shadow-sm animate-in fade-in duration-150">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                              <span className="text-[11px] font-bold text-[#8B1A1A] mr-1">
+                                                Chọn loại khối chèn sau #{bIdx + 1}:
+                                              </span>
+                                              {[
+                                                { type: "text", label: "Văn bản", Icon: Type, color: "text-blue-600", tip: "Hộp văn bản tiêu đề & đoạn văn" },
+                                                { type: "image", label: "Hình ảnh", Icon: ImageIcon, color: "text-emerald-600", tip: "Ảnh tư liệu / Google Drive" },
+                                                { type: "video", label: "Video", Icon: Video, color: "text-red-600", tip: "Nhúng video YouTube" },
+                                                { type: "embed", label: "Form / Link", Icon: ExternalLink, color: "text-purple-600", tip: "Nhúng Google Form / link ngoài" },
+                                                { type: "resource-list", label: "Tài liệu", Icon: Folder, color: "text-amber-600", tip: "Danh sách file / link tham khảo" },
+                                                { type: "media-text", label: "Ảnh + Chữ", Icon: LayoutPanelLeft, color: "text-amber-700", tip: "Ảnh minh họa kèm phân tích" },
+                                                { type: "columns-2", label: "2 Cột", Icon: Columns2, color: "text-indigo-600", tip: "Bố cục 2 cột song song" },
+                                                { type: "callout", label: "Trích dẫn", Icon: MessageSquareQuote, color: "text-rose-600", tip: "Khung ghi chú / danh ngôn" },
+                                                { type: "model3d", label: "Mô hình 3D", Icon: Box, color: "text-cyan-700", tip: "Tải file .GLB, chiếu AR & đối sánh" }
+                                              ].map(({ type, label, Icon, color, tip }) => (
+                                                <UiTooltip key={type} content={tip}>
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                      const newBlk = createDefaultSectionBlock(type);
+                                                      addReformSectionBlock(currentReform.id, secIdx, newBlk, bIdx + 1);
+                                                      setInsertAfterMenuKey(null);
+                                                    }}
+                                                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100/70 border border-stone-200 hover:border-amber-400 text-stone-700 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer shadow-xs"
+                                                  >
+                                                    <Icon className={`w-3.5 h-3.5 ${color}`} />
+                                                    <span>{label}</span>
+                                                  </button>
+                                                </UiTooltip>
+                                              ))}
+                                            </div>
+                                            <UiTooltip align="right" content="Đóng thanh chèn">
+                                              <button
+                                                type="button"
+                                                onClick={() => setInsertAfterMenuKey(null)}
+                                                aria-label="Đóng thanh chèn"
+                                                className="p-1 rounded-lg text-stone-500 hover:text-stone-800 hover:bg-white transition-colors cursor-pointer"
+                                              >
+                                                <X className="w-4 h-4" />
+                                              </button>
+                                            </UiTooltip>
+                                            {/* 8. MODEL 3D BLOCK (.GLB + AR + COMPARE) */}
+                                        {block.type === "model3d" && (
+                                          <Model3DBlockEditor
+                                            block={block}
+                                            onUpdateBlock={(patch) =>
+                                              updateReformSectionBlock(currentReform.id, secIdx, block.id, patch)
+                                            }
+                                          />
+                                        )}
+                                          </div>
+                                        )}
+                                      </div>
+                                      </React.Fragment>
+                                      );
+                                    })}
                                   </div>
                                 )}
 
-                                {/* Nút thêm khối nhanh ở chân danh sách */}
-                                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("text"))}
-                                    className="px-3.5 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-blue-400 hover:bg-blue-50/50 text-stone-600 hover:text-blue-700 text-xs font-bold flex items-center gap-1.5 transition"
-                                  >
-                                    <Plus className="w-3.5 h-3.5" />
-                                    <span>+ Hộp văn bản</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("image"))}
-                                    className="px-3.5 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-emerald-400 hover:bg-emerald-50/50 text-stone-600 hover:text-emerald-700 text-xs font-bold flex items-center gap-1.5 transition"
-                                  >
-                                    <Plus className="w-3.5 h-3.5" />
-                                    <span>+ Hình ảnh</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("video"))}
-                                    className="px-3.5 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-red-400 hover:bg-red-50/50 text-stone-600 hover:text-red-700 text-xs font-bold flex items-center gap-1.5 transition"
-                                  >
-                                    <Plus className="w-3.5 h-3.5" />
-                                    <span>+ Video YouTube</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("media-text"))}
-                                    className="px-3.5 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-amber-400 hover:bg-amber-50/50 text-stone-600 hover:text-amber-700 text-xs font-bold flex items-center gap-1.5 transition"
-                                  >
-                                    <Plus className="w-3.5 h-3.5" />
-                                    <span>+ Bố cục Ảnh & Chữ</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("embed"))}
-                                    className="px-3.5 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-purple-400 hover:bg-purple-50/50 text-stone-600 hover:text-purple-700 text-xs font-bold flex items-center gap-1.5 transition"
-                                  >
-                                    <Plus className="w-3.5 h-3.5" />
-                                    <span>+ Google Form / Link Ngoài</span>
-                                  </button>
+                                {/* Menu định dạng nhanh khi bấm icon Palette trên header khối */}
+                                <TextFormatContextMenu
+                                  isOpen={Boolean(blockTypoMenu)}
+                                  position={blockTypoMenu?.position || { x: 0, y: 0 }}
+                                  isSelectionMode={false}
+                                  currentFont={
+                                    blockTypoMenu?.block?.type === "callout"
+                                      ? blockTypoMenu?.block?.fontFamily || "serif"
+                                      : blockTypoMenu?.block?.descFont || tabTypography.descFont
+                                  }
+                                  currentSize={
+                                    blockTypoMenu?.block?.fontSize ||
+                                    (blockTypoMenu?.block?.type === "callout" ? "15px" : tabTypography.descSize || "16px")
+                                  }
+                                  currentColor={
+                                    blockTypoMenu?.block?.textColor || tabTypography.descColor || "#1E293B"
+                                  }
+                                  onSelectFont={(f) => {
+                                    if (!blockTypoMenu) return;
+                                    const patch =
+                                      blockTypoMenu.block.type === "callout"
+                                        ? { fontFamily: f.id }
+                                        : { descFont: f.id };
+                                    updateReformSectionBlock(blockTypoMenu.reformId, blockTypoMenu.secIdx, blockTypoMenu.block.id, patch);
+                                    setBlockTypoMenu((prev) =>
+                                      prev ? { ...prev, block: { ...prev.block, ...patch } } : null
+                                    );
+                                  }}
+                                  onSelectSize={(sz) => {
+                                    if (!blockTypoMenu) return;
+                                    updateReformSectionBlock(blockTypoMenu.reformId, blockTypoMenu.secIdx, blockTypoMenu.block.id, { fontSize: sz });
+                                    setBlockTypoMenu((prev) =>
+                                      prev ? { ...prev, block: { ...prev.block, fontSize: sz } } : null
+                                    );
+                                  }}
+                                  onSelectColor={(hex) => {
+                                    if (!blockTypoMenu) return;
+                                    updateReformSectionBlock(blockTypoMenu.reformId, blockTypoMenu.secIdx, blockTypoMenu.block.id, { textColor: hex });
+                                    setBlockTypoMenu((prev) =>
+                                      prev ? { ...prev, block: { ...prev.block, textColor: hex } } : null
+                                    );
+                                  }}
+                                  onClose={() => setBlockTypoMenu(null)}
+                                />
+
+                                {/* Nút thêm khối nhanh ở chân danh sách (chỉ hiện khi đã có ít nhất 1 khối) */}
+                                {blocks.length > 0 && (
+                                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
+                                  <UiTooltip content="Thêm Hộp văn bản">
+                                    <button
+                                      type="button"
+                                      onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("text"))}
+                                      className="px-3 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-blue-400 hover:bg-blue-50/50 text-stone-600 hover:text-blue-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    >
+                                      <Type className="w-3.5 h-3.5 text-blue-600" />
+                                      <span>Văn bản</span>
+                                    </button>
+                                  </UiTooltip>
+                                  <UiTooltip content="Thêm Hình ảnh">
+                                    <button
+                                      type="button"
+                                      onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("image"))}
+                                      className="px-3 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-emerald-400 hover:bg-emerald-50/50 text-stone-600 hover:text-emerald-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    >
+                                      <ImageIcon className="w-3.5 h-3.5 text-emerald-600" />
+                                      <span>Hình ảnh</span>
+                                    </button>
+                                  </UiTooltip>
+                                  <UiTooltip content="Thêm Video YouTube">
+                                    <button
+                                      type="button"
+                                      onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("video"))}
+                                      className="px-3 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-red-400 hover:bg-red-50/50 text-stone-600 hover:text-red-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    >
+                                      <Video className="w-3.5 h-3.5 text-red-600" />
+                                      <span>Video</span>
+                                    </button>
+                                  </UiTooltip>
+                                  <UiTooltip content="Thêm bố cục Ảnh + Văn bản">
+                                    <button
+                                      type="button"
+                                      onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("media-text"))}
+                                      className="px-3 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-amber-400 hover:bg-amber-50/50 text-stone-600 hover:text-amber-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    >
+                                      <LayoutPanelLeft className="w-3.5 h-3.5 text-amber-700" />
+                                      <span>Ảnh + Chữ</span>
+                                    </button>
+                                  </UiTooltip>
+                                  <UiTooltip content="Thêm Google Form / Link nhúng">
+                                    <button
+                                      type="button"
+                                      onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("embed"))}
+                                      className="px-3 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-purple-400 hover:bg-purple-50/50 text-stone-600 hover:text-purple-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5 text-purple-600" />
+                                      <span>Form / Link</span>
+                                    </button>
+                                  </UiTooltip>
+                                  <UiTooltip content="Thêm Mô hình 3D (.glb) kèm AR & đối sánh">
+                                    <button
+                                      type="button"
+                                      onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("model3d"))}
+                                      className="px-3 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-cyan-400 hover:bg-cyan-50/50 text-stone-600 hover:text-cyan-800 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    >
+                                      <Box className="w-3.5 h-3.5 text-cyan-700" />
+                                      <span>Mô hình 3D</span>
+                                    </button>
+                                  </UiTooltip>
                                 </div>
+                                )}
                               </div>
                             </div>
                           );
@@ -5706,21 +5615,22 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                               </div>
                             </div>
 
-                            {/* Live Preview Box của Tab này */}
-                            <div
-                              className="flex flex-col justify-between p-6 rounded-2xl border-2 border-stone-300 shadow-md space-y-4"
-                              style={{ backgroundColor: tabTypography.pageBgColor || "#FBF8EE" }}
-                            >
+                            {/* Live Preview Box của Tab này (Vùng Demo Hiển Thị) */}
+                            <div className="p-3.5 rounded-2xl bg-emerald-50/45 border-2 border-dashed border-emerald-400/75 flex flex-col justify-between space-y-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-700 text-white text-[10px] font-bold uppercase tracking-wider">
+                                  <Eye className="w-3 h-3" />
+                                  <span>Xem Trước Hiển Thị (Demo)</span>
+                                </span>
+                                <span className="text-[11px] text-emerald-800 font-semibold">
+                                  Tab "{currentMainTab.title}"
+                                </span>
+                              </div>
+                              <div
+                                className="flex-1 flex flex-col justify-between p-5 sm:p-6 rounded-xl border border-emerald-200/80 shadow-sm space-y-4"
+                                style={{ backgroundColor: tabTypography.pageBgColor || "#FBF8EE" }}
+                              >
                               <div>
-                                <div className="flex items-center justify-between pb-3 mb-4 border-b border-stone-300/80">
-                                  <span className="text-xs font-bold uppercase tracking-wider text-stone-600 flex items-center gap-1.5">
-                                    <Eye className="w-4 h-4 text-[#8B1A1A]" />
-                                    <span>Xem Trước Trực Quan Tab "{currentMainTab.title}"</span>
-                                  </span>
-                                  <span className="text-[11px] text-green-700 bg-green-100 font-bold px-2 py-0.5 rounded-full">
-                                    Tab Preview
-                                  </span>
-                                </div>
 
                                 <div className="text-center py-4 mb-4 border-b-2 border-stone-300/60">
                                   <span className="text-xs font-bold uppercase tracking-widest text-amber-800 bg-amber-100 px-3 py-1 rounded-full">
@@ -5750,8 +5660,9 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                 </p>
                               </div>
 
-                              <div className="p-3 bg-white/80 backdrop-blur-sm rounded-xl border border-stone-300 text-center text-xs text-stone-700 font-medium shadow-sm">
-                                ✨ Tab này sở hữu nhận diện typography và bảng màu hoàn toàn độc lập!
+                              <div className="p-2.5 bg-white/85 backdrop-blur-sm rounded-xl border border-emerald-200 text-center text-[11px] text-emerald-900 font-semibold shadow-xs">
+                                Bản xem trước giao diện riêng của Tab (chỉ hiển thị, không chỉnh trực tiếp tại đây)
+                              </div>
                               </div>
                             </div>
                           </div>

@@ -539,7 +539,7 @@ export const useAppStore = create((set, get) => ({
     get().updateSiteData({ reformsList: list });
   },
 
-  addReformSectionBlock: (reformId, sectionIdx, block) => {
+  addReformSectionBlock: (reformId, sectionIdx, block, insertAtIndex = null) => {
     const list = (get().siteData.reformsList || []).map((r) => {
       if (r.id !== reformId) return r;
       const nextSecs = [...(r.sections || [])];
@@ -549,7 +549,17 @@ export const useAppStore = create((set, get) => ({
       } else {
         const curSec = nextSecs[validIdx] || { title: "", content: "", blocks: [] };
         const curBlocks = Array.isArray(curSec.blocks) ? curSec.blocks : [];
-        nextSecs[validIdx] = { ...curSec, blocks: [...curBlocks, block] };
+        let nextBlocks;
+        if (typeof insertAtIndex === "number" && insertAtIndex >= 0 && insertAtIndex <= curBlocks.length) {
+          nextBlocks = [
+            ...curBlocks.slice(0, insertAtIndex),
+            block,
+            ...curBlocks.slice(insertAtIndex)
+          ];
+        } else {
+          nextBlocks = [...curBlocks, block];
+        }
+        nextSecs[validIdx] = { ...curSec, blocks: nextBlocks };
       }
       return { ...r, sections: nextSecs };
     });

@@ -676,6 +676,27 @@ export const createDefaultSectionBlock = (type) => {
         provider: "google-form"
       };
       break;
+    case "model3d":
+      blockData = {
+        id: `blk-3d-${ts}`,
+        type: "model3d",
+        title: "Mô Hình 3D Hiện Vật & Di Tích Lịch Sử",
+        description: "Học sinh xoay mô hình 360°, chiếu AR lên bàn hoặc đối sánh các mô hình với nhau.",
+        sizePreset: "medium", // 'compact' | 'medium' | 'large'
+        allowCompare: true,
+        models: [
+          {
+            id: `m3d-${ts}-1`,
+            name: "Mô hình 3D #1",
+            url: "",
+            caption: "",
+            scale: 1,
+            optimizePreset: "balanced",
+            fileInfo: null
+          }
+        ]
+      };
+      break;
     default:
       blockData = {
         id: `blk-custom-${ts}`,
