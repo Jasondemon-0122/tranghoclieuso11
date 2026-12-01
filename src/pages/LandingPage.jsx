@@ -140,57 +140,59 @@ function StudyBlockTracker({
     }
   };
 
-  // Trạng thái BỊ KHÓA: Hiển thị hộp thông báo yêu cầu hoàn thành khối trước
+  // Trạng thái BỊ KHÓA: Hiển thị thẻ gọn nhẹ, không bị cắt khung dù nội dung gốc ngắn
   if (isLocked) {
     return (
       <div
         ref={blockRef}
         id={`study-block-${block.id || bIdx}`}
-        className="relative rounded-3xl border-2 border-stone-300 bg-stone-100/90 overflow-hidden shadow-sm my-6 p-6 sm:p-8"
+        className="relative rounded-2xl border border-stone-300/90 bg-stone-100/90 shadow-xs my-5 p-4 sm:p-5 min-h-[124px] flex items-center justify-center overflow-hidden"
       >
-        <div className="filter blur-md opacity-25 select-none pointer-events-none transition duration-500">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 filter blur-md opacity-20 select-none pointer-events-none overflow-hidden"
+        >
           {children}
         </div>
 
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-6 bg-stone-900/40 backdrop-blur-sm text-center">
-          <div className="max-w-md w-full bg-white/95 rounded-2xl p-6 shadow-2xl border border-stone-200 space-y-4 animate-in fade-in zoom-in-95 duration-300">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center shadow-inner">
-              <Lock className="w-7 h-7 text-amber-700 animate-pulse" />
+        <div className="relative z-10 w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 shadow-md border border-stone-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0">
+              <Lock className="w-4 h-4 text-amber-700" />
             </div>
 
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full inline-block mb-1.5">
-                🔒 Nội Dung Đang Bị Khóa
-              </span>
-              <h4 className="font-bold text-base sm:text-lg text-[#0F2942]">
-                {block.title || `Khối học #${bIdx + 1}`}
-              </h4>
-              <p className="text-xs text-stone-600 mt-1 leading-relaxed">
-                Để mở khóa nội dung này, bạn cần theo dõi hết thời gian và bấm <strong>xác nhận</strong> ở khối bắt buộc trước đó.
-              </p>
-            </div>
-
-            {blockingBlock && (
-              <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-left text-xs space-y-1">
-                <div className="flex items-center gap-1.5 font-bold text-amber-900">
-                  <Clock className="w-3.5 h-3.5 text-amber-700" />
-                  <span>Khối cần hoàn thành trước:</span>
-                </div>
-                <p className="font-bold text-[#8B1A1A] truncate pl-5">
-                  • {blockingBlock.title || "Khối nội dung bắt buộc phía trước"}
-                </p>
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200/80 shrink-0">
+                  <Lock className="w-2.5 h-2.5" />
+                  <span>Đang khóa</span>
+                </span>
+                <h4 className="font-bold text-sm text-[#0F2942] truncate">
+                  {block.title || `Khối học #${bIdx + 1}`}
+                </h4>
               </div>
-            )}
 
-            <button
-              type="button"
-              onClick={handleScrollToBlocking}
-              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#8B1A1A] to-red-800 hover:from-red-800 hover:to-red-900 text-white font-bold text-xs sm:text-sm shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 active:scale-95"
-            >
-              <ArrowUp className="w-4 h-4" />
-              <span>Cuộn Lên Khối Cần Hoàn Thành</span>
-            </button>
+              {blockingBlock && (
+                <div className="flex items-center gap-1.5 text-xs text-stone-600 min-w-0">
+                  <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                  <span className="shrink-0">Cần xong:</span>
+                  <span className="font-semibold text-[#8B1A1A] truncate">
+                    {blockingBlock.title || "Khối bắt buộc trước đó"}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handleScrollToBlocking}
+            title="Cuộn lên khối bắt buộc cần hoàn thành trước"
+            className="shrink-0 py-2 px-3.5 rounded-xl bg-[#8B1A1A] hover:bg-red-800 text-white font-bold text-xs shadow-sm transition-colors duration-200 flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <ArrowUp className="w-3.5 h-3.5" />
+            <span>Tới khối trước</span>
+          </button>
         </div>
       </div>
     );
@@ -1691,6 +1693,7 @@ export default function LandingPage() {
                     className="font-bold text-base sm:text-lg uppercase tracking-wide"
                     style={{
                       fontFamily: getFontFamilyCss(block.headingFont || tabTypo?.headingFont),
+                      ...(block.headingSize ? { fontSize: block.headingSize } : {}),
                       color: block.headingColor || tabTypo?.headingColor || "#8B1A1A"
                     }}
                   >
@@ -1809,6 +1812,7 @@ export default function LandingPage() {
                         className="font-bold text-base sm:text-lg uppercase"
                         style={{
                           fontFamily: getFontFamilyCss(block.headingFont || tabTypo?.headingFont),
+                          ...(block.headingSize ? { fontSize: block.headingSize } : {}),
                           color: block.headingColor || tabTypo?.headingColor || "#8B1A1A"
                         }}
                       >
@@ -1894,6 +1898,7 @@ export default function LandingPage() {
                     className="font-bold text-sm sm:text-base uppercase tracking-wide"
                     style={{
                       fontFamily: getFontFamilyCss(block.headingFont || tabTypo?.headingFont),
+                      ...(block.headingSize ? { fontSize: block.headingSize } : {}),
                       color: block.headingColor || "#8B1A1A"
                     }}
                   >

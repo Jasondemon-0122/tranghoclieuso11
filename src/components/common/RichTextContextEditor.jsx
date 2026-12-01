@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Palette } from "lucide-react";
 import { AVAILABLE_FONTS, getFontFamilyCss } from "../../data/fontsData";
 import {
   containsRichHtml,
@@ -10,8 +11,8 @@ import TextFormatContextMenu from "./TextFormatContextMenu";
 
 /**
  * Trình soạn thảo văn bản thông minh:
- * - Hỗ trợ bôi đen đoạn văn bản -> Chuột phải để hiện menu đổi Phông chữ, Cỡ chữ, Màu sắc & B/I/U.
- * - Nếu chuột phải khi không bôi đen -> Đổi Phông chữ, Cỡ chữ, Màu sắc cho toàn bộ khối.
+ * - Bôi đen đoạn văn bản -> Tự động hiện thanh định dạng nổi (không trùng menu chuột phải trình duyệt).
+ * - Bấm icon Bảng màu ở góc trên phải -> Đổi Phông chữ, Cỡ chữ, Màu sắc cho toàn bộ khối.
  * - Tương thích ngược 100% với dữ liệu plain text cũ.
  */
 export function RichTextContextEditor({
@@ -42,7 +43,8 @@ export function RichTextContextEditor({
     isSelectionMode: false,
     activeFont: blockFont,
     activeSize: blockSize,
-    activeColor: blockColor
+    activeColor: blockColor,
+    activeBgColor: ""
   });
 
   // Đồng bộ giá trị từ props vào DOM chỉ khi thay đổi từ bên ngoài (tránh nhảy con trỏ)
@@ -120,7 +122,7 @@ export function RichTextContextEditor({
     emitChange();
   };
 
-  const handleContextMenu = (e) => {
+  const openMenuFromSelection = () => {
     const el = editorRef.current;
     if (!el) return;
 
@@ -133,44 +135,55 @@ export function RichTextContextEditor({
       el.contains(sel.focusNode) &&
       sel.toString().trim().length > 0;
 
-    // Chỉ mở menu format riêng khi bôi đen text HOẶC khi có hỗ trợ đổi font/cỡ/màu khối
-    const canFormatBlock = Boolean(onBlockFontChange || onBlockSizeChange || onBlockColorChange);
-    if (!hasValidSelection && !canFormatBlock) return;
+    if (!hasValidSelection) return;
 
-    e.preventDefault();
-    e.stopPropagation();
+    const range = sel.getRangeAt(0);
+    savedRangeRef.current = range.cloneRange();
 
     let detectedFont = blockFont;
     let detectedSize = blockSize;
     let detectedColor = blockColor;
 
-    if (hasValidSelection) {
-      const range = sel.getRangeAt(0);
-      savedRangeRef.current = range.cloneRange();
+    const anchorEl =
+      range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer.parentElement;
 
-      const anchorEl =
-        range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-          ? range.commonAncestorContainer
-          : range.commonAncestorContainer.parentElement;
-
-      if (anchorEl && el.contains(anchorEl)) {
-        const inlineStyle = anchorEl.style;
-        if (inlineStyle?.fontFamily) detectedFont = inlineStyle.fontFamily;
-        if (inlineStyle?.fontSize) detectedSize = inlineStyle.fontSize;
-        if (inlineStyle?.color) detectedColor = anchorEl.style.color;
-      }
-    } else {
-      savedRangeRef.current = null;
+    if (anchorEl && el.contains(anchorEl)) {
+      const inlineStyle = anchorEl.style;
+      if (inlineStyle?.fontFamily) detectedFont = inlineStyle.fontFamily;
+      if (inlineStyle?.fontSize) detectedSize = inlineStyle.fontSize;
+      if (inlineStyle?.color) detectedColor = anchorEl.style.color;
     }
+
+    const rect = range.getBoundingClientRect();
+    const anchorX = rect.left > 0 ? rect.left : el.getBoundingClientRect().left + 12;
+    const anchorY = rect.bottom > 0 ? rect.bottom + 8 : el.getBoundingClientRect().top + 36;
 
     setMenuState({
       isOpen: true,
-      position: { x: e.clientX, y: e.clientY },
-      selectedText: hasValidSelection ? sel.toString() : "",
-      isSelectionMode: Boolean(hasValidSelection),
+      position: { x: anchorX, y: anchorY },
+      selectedText: sel.toString(),
+      isSelectionMode: true,
       activeFont: detectedFont,
       activeSize: detectedSize,
       activeColor: detectedColor
+    });
+  };
+
+  const handleOpenBlockFormatMenu = (e) => {
+    const canFormatBlock = Boolean(onBlockFontChange || onBlockSizeChange || onBlockColorChange);
+    if (!canFormatBlock) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    savedRangeRef.current = null;
+    setMenuState({
+      isOpen: true,
+      position: { x: rect.left - 260, y: rect.bottom + 6 },
+      selectedText: "",
+      isSelectionMode: false,
+      activeFont: blockFont,
+      activeSize: blockSize,
+      activeColor: blockColor
     });
   };
 
@@ -323,6 +336,13 @@ export function RichTextContextEditor({
     }
   };
 
+  const handleSelectBgColor = (hex) => {
+    if (menuState.isSelectionMode && savedRangeRef.current) {
+      applyStyleToSelection({ backgroundColor: hex === "transparent" ? "" : hex });
+      setMenuState((prev) => ({ ...prev, activeBgColor: hex === "transparent" ? "" : hex }));
+    }
+  };
+
   const handleApplyToWholeBlock = () => {
     const { activeFont, activeSize, activeColor } = menuState;
     if (activeFont && onBlockFontChange) {
@@ -338,9 +358,10 @@ export function RichTextContextEditor({
 
   const isEmpty = !stripRichHtml(value || "").trim();
   const minHeightPx = Math.max(2, rows) * 24 + 16;
+  const canFormatBlock = Boolean(onBlockFontChange || onBlockSizeChange || onBlockColorChange);
 
   return (
-    <div className="relative">
+    <div className="relative group/rte">
       <div
         ref={editorRef}
         contentEditable
@@ -349,13 +370,31 @@ export function RichTextContextEditor({
         onPaste={handlePaste}
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
-        onContextMenu={handleContextMenu}
-        className={`w-full px-3 py-2 rounded-lg border border-gray-300 bg-white leading-relaxed focus:outline-none focus:border-[#8B1A1A] focus:ring-2 focus:ring-[#8B1A1A]/15 whitespace-pre-wrap break-words transition-shadow ${className}`}
+        onMouseUp={() => setTimeout(openMenuFromSelection, 10)}
+        onKeyUp={(e) => {
+          if (e.shiftKey || e.key === "Shift") {
+            setTimeout(openMenuFromSelection, 10);
+          }
+        }}
+        className={`w-full px-3 py-2 ${canFormatBlock ? "pr-9" : ""} rounded-lg border border-gray-300 bg-white leading-relaxed focus:outline-none focus:border-[#8B1A1A] focus:ring-2 focus:ring-[#8B1A1A]/15 whitespace-pre-wrap break-words transition-shadow ${className}`}
         style={{
           minHeight: `${minHeightPx}px`,
           ...style
         }}
       />
+
+      {canFormatBlock && (
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleOpenBlockFormatMenu}
+          title="Đổi Phông chữ, Cỡ chữ & Màu sắc toàn khối (hoặc bôi đen chữ để chỉnh từng đoạn)"
+          aria-label="Định dạng chữ"
+          className="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-stone-100/90 hover:bg-amber-100 border border-stone-200/80 hover:border-amber-300 text-stone-500 hover:text-[#8B1A1A] transition-colors cursor-pointer"
+        >
+          <Palette className="w-3.5 h-3.5" />
+        </button>
+      )}
 
       {isEmpty && !isFocused && (
         <span className="pointer-events-none absolute top-2 left-3 text-xs text-gray-400 select-none">
@@ -371,10 +410,12 @@ export function RichTextContextEditor({
         currentFont={menuState.activeFont}
         currentSize={menuState.activeSize}
         currentColor={menuState.activeColor}
+        currentBgColor={menuState.activeBgColor}
         sizeOptions={sizeOptions}
         onSelectFont={handleSelectFont}
         onSelectSize={handleSelectSize}
         onSelectColor={handleSelectColor}
+        onSelectBgColor={menuState.isSelectionMode ? handleSelectBgColor : undefined}
         onToggleStyle={
           menuState.isSelectionMode
             ? (styleKey) => applyStyleToSelection({}, styleKey)
@@ -397,7 +438,8 @@ export function RichTextContextEditor({
 
 /**
  * Ô nhập liệu 1 dòng (dùng cho Tiêu đề khối / Tiêu đề đoạn văn)
- * Hỗ trợ chuột phải để đổi nhanh Phông chữ, Cỡ chữ & Màu chữ của tiêu đề đó.
+ * - Bôi đen chữ trong ô tiêu đề -> Tự động hiện thanh định dạng kiểu Microsoft Word (không đè chuột phải trình duyệt).
+ * - Hoặc bấm nút bảng màu bên phải ô nhập để đổi nhanh Phông chữ, Cỡ chữ & Màu chữ.
  */
 export function ContextEditableInput({
   value = "",
@@ -413,24 +455,52 @@ export function ContextEditableInput({
   onColorChange,
   sizeOptions = ["16px", "18px", "20px", "24px", "28px", "32px", "36px"]
 }) {
-  const [menuPos, setMenuPos] = useState(null);
+  const inputRef = useRef(null);
+  const [menuState, setMenuState] = useState({ open: false, pos: { x: 0, y: 0 }, snippet: "" });
+  const canFormat = Boolean(onFontChange || onSizeChange || onColorChange);
 
-  const handleContextMenu = (e) => {
-    if (!onFontChange && !onSizeChange && !onColorChange) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setMenuPos({ x: e.clientX, y: e.clientY });
+  const openFromSelection = () => {
+    const el = inputRef.current;
+    if (!el || !canFormat) return;
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    if (end > start) {
+      const selected = String(value || "").slice(start, end).trim();
+      if (!selected) return;
+      const rect = el.getBoundingClientRect();
+      setMenuState({
+        open: true,
+        pos: { x: rect.left, y: rect.bottom + 6 },
+        snippet: selected
+      });
+    }
+  };
+
+  const handleOpenFormatMenu = (e) => {
+    if (!canFormat) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setMenuState({
+      open: true,
+      pos: { x: rect.left - 240, y: rect.bottom + 6 },
+      snippet: ""
+    });
   };
 
   return (
-    <>
+    <div className="relative">
       <input
+        ref={inputRef}
         type="text"
         value={value}
         onChange={onChange}
-        onContextMenu={handleContextMenu}
+        onMouseUp={() => setTimeout(openFromSelection, 10)}
+        onKeyUp={(e) => {
+          if (e.shiftKey || e.key === "Shift") {
+            setTimeout(openFromSelection, 10);
+          }
+        }}
         placeholder={placeholder}
-        className={className}
+        className={`${className} ${canFormat ? "pr-8" : ""}`}
         style={{
           ...(fontValue ? { fontFamily: getFontFamilyCss(fontValue) } : {}),
           ...(colorValue ? { color: colorValue } : {}),
@@ -438,9 +508,23 @@ export function ContextEditableInput({
         }}
       />
 
+      {canFormat && (
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleOpenFormatMenu}
+          title="Bôi đen tiêu đề hoặc bấm vào đây để đổi Phông, Cỡ & Màu chữ"
+          aria-label="Định dạng tiêu đề"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-md bg-stone-100 hover:bg-amber-100 text-stone-500 hover:text-[#8B1A1A] border border-stone-200/70 transition-colors cursor-pointer"
+        >
+          <Palette className="w-3 h-3" />
+        </button>
+      )}
+
       <TextFormatContextMenu
-        isOpen={Boolean(menuPos)}
-        position={menuPos || { x: 0, y: 0 }}
+        isOpen={menuState.open}
+        position={menuState.pos}
+        selectedText={menuState.snippet}
         isSelectionMode={false}
         currentFont={fontValue}
         currentSize={sizeValue}
@@ -449,8 +533,8 @@ export function ContextEditableInput({
         onSelectFont={onFontChange ? (f) => onFontChange(f.id) : undefined}
         onSelectSize={onSizeChange}
         onSelectColor={onColorChange}
-        onClose={() => setMenuPos(null)}
+        onClose={() => setMenuState((prev) => ({ ...prev, open: false }))}
       />
-    </>
+    </div>
   );
 }
