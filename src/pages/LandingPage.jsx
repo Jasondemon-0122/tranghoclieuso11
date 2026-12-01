@@ -140,20 +140,14 @@ function StudyBlockTracker({
     }
   };
 
-  // Trạng thái BỊ KHÓA: Hiển thị thẻ gọn nhẹ, không bị cắt khung dù nội dung gốc ngắn
+  // Trạng thái BỊ KHÓA: Không render nội dung bên trong cho tới khi mở khóa
   if (isLocked) {
     return (
       <div
         ref={blockRef}
         id={`study-block-${block.id || bIdx}`}
-        className="relative rounded-2xl border border-stone-300/90 bg-stone-100/90 shadow-xs my-5 p-4 sm:p-5 min-h-[124px] flex items-center justify-center overflow-hidden"
+        className="relative rounded-2xl border border-stone-300/90 bg-gradient-to-br from-stone-100 via-stone-200/70 to-stone-100 shadow-xs my-5 p-4 sm:p-5 min-h-[116px] flex items-center justify-center overflow-hidden"
       >
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 filter blur-md opacity-20 select-none pointer-events-none overflow-hidden"
-        >
-          {children}
-        </div>
 
         <div className="relative z-10 w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 shadow-md border border-stone-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
@@ -1613,26 +1607,6 @@ export default function LandingPage() {
         const studentKey = currentUser?.id || currentUser?.username || currentUser?.email || "guest_student";
         const studentBlocksProgress = (studentProgress && studentProgress[studentKey]) || {};
 
-        const allReformSections = (currentReform?.sections || []).filter(Boolean);
-        const orderedBlocks = [];
-        allReformSections.forEach((s) => {
-          if (!s) return;
-          (s.blocks || []).forEach((b) => {
-            if (!b) return;
-            orderedBlocks.push({
-              ...b,
-              sectionId: s.id || "",
-              sectionTitle: s.title || ""
-            });
-          });
-        });
-
-        const requiredBlocks = orderedBlocks.filter((b) => b && b.isRequired);
-        const completedRequiredBlocks = requiredBlocks.filter((b) => b?.id && studentBlocksProgress[b.id]?.completed);
-        const totalRequiredCount = requiredBlocks.length;
-        const completedRequiredCount = completedRequiredBlocks.length;
-        const progressPercent = totalRequiredCount > 0 ? Math.round((completedRequiredCount / totalRequiredCount) * 100) : 100;
-
         const tabTypo = currentTab?.typography || {
           headingFont: "montserrat",
           headingSize: "32px",
@@ -1651,18 +1625,53 @@ export default function LandingPage() {
           { id: "resources", label: "5. Tư Liệu & Khảo Sát", visible: true }
         ]).filter(Boolean);
 
+        // Xây dựng danh sách khối theo đúng thứ tự các phân mục đang hiển thị
+        const allReformSections = (currentReform?.sections || []).filter(Boolean);
+        const sectionFallbackIdx = { context: 0, content: 1, significance: 2, resources: 3 };
+        const orderedBlocks = [];
+        sections
+          .filter((s) => s && s.id !== "overview" && s.visible !== false)
+          .forEach((secCfg) => {
+            const secObj =
+              allReformSections.find((s) => s.id === secCfg.id) ||
+              allReformSections[sectionFallbackIdx[secCfg.id]];
+            if (!secObj) return;
+            (secObj.blocks || []).forEach((b, idx) => {
+              if (!b) return;
+              const effectiveId = b.id || `${secCfg.id}-b-${idx}`;
+              orderedBlocks.push({
+                ...b,
+                effectiveId,
+                _raw: b,
+                sectionId: secObj.id || secCfg.id,
+                sectionTitle: secObj.title || secCfg.label || ""
+              });
+            });
+          });
+
+        const requiredBlocks = orderedBlocks.filter((b) => b && b.isRequired);
+        const completedRequiredBlocks = requiredBlocks.filter(
+          (b) => b?.effectiveId && studentBlocksProgress[b.effectiveId]?.completed
+        );
+        const totalRequiredCount = requiredBlocks.length;
+        const completedRequiredCount = completedRequiredBlocks.length;
+        const progressPercent = totalRequiredCount > 0 ? Math.round((completedRequiredCount / totalRequiredCount) * 100) : 100;
+
         const renderDynamicBlock = (block, bIdx, tabTypo, secObj) => {
           if (!block) return null;
 
-          const blockIndexInTopic = orderedBlocks.findIndex((item) => item?.id === block.id);
+          const effectiveBlockId = block.id || `${secObj?.id || "sec"}-b-${bIdx}`;
+          const blockIndexInTopic = orderedBlocks.findIndex(
+            (item) => item._raw === block || item.effectiveId === effectiveBlockId
+          );
           let isLocked = false;
           let blockingBlock = null;
 
-          // Chỉ khóa các khối Bắt buộc (isRequired); khối Tự chọn (!block.isRequired) luôn mở tự do cho học sinh xem
-          if (block.isRequired && !bypassLockMode && !(isStaff && bypassLockMode) && blockIndexInTopic !== -1) {
+          // Chỉ khóa các khối Bắt buộc (isRequired) khi có khối bắt buộc phía trước chưa hoàn thành; khối Tự chọn luôn mở
+          if (block.isRequired && !(isStaff && bypassLockMode) && blockIndexInTopic !== -1) {
             for (let i = 0; i < blockIndexInTopic; i++) {
               const prev = orderedBlocks[i];
-              if (prev?.isRequired && !studentBlocksProgress[prev.id]?.completed) {
+              if (prev?.isRequired && !studentBlocksProgress[prev.effectiveId]?.completed) {
                 isLocked = true;
                 blockingBlock = prev;
                 break;
@@ -1670,8 +1679,8 @@ export default function LandingPage() {
             }
           }
 
-          const isCompleted = !!(block.id && studentBlocksProgress[block.id]?.completed);
-          const completedData = (block.id && studentBlocksProgress[block.id]) || null;
+          const isCompleted = !!(effectiveBlockId && studentBlocksProgress[effectiveBlockId]?.completed);
+          const completedData = (effectiveBlockId && studentBlocksProgress[effectiveBlockId]) || null;
 
           const renderInnerContent = () => {
 
@@ -2074,7 +2083,7 @@ export default function LandingPage() {
               isCompleted={isCompleted}
               completedData={completedData}
               onConfirmComplete={(timeSpent) => {
-                markBlockCompleted(studentKey, block.id, timeSpent, {
+                markBlockCompleted(studentKey, effectiveBlockId, timeSpent, {
                   blockTitle: block.title,
                   sectionTitle: secObj?.title || "",
                   reformId: currentReform.id,
