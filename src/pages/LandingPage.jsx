@@ -1658,7 +1658,8 @@ export default function LandingPage() {
           let isLocked = false;
           let blockingBlock = null;
 
-          if (!bypassLockMode && !(isStaff && bypassLockMode) && blockIndexInTopic !== -1) {
+          // Chỉ khóa các khối Bắt buộc (isRequired); khối Tự chọn (!block.isRequired) luôn mở tự do cho học sinh xem
+          if (block.isRequired && !bypassLockMode && !(isStaff && bypassLockMode) && blockIndexInTopic !== -1) {
             for (let i = 0; i < blockIndexInTopic; i++) {
               const prev = orderedBlocks[i];
               if (prev?.isRequired && !studentBlocksProgress[prev.id]?.completed) {
