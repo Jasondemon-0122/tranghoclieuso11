@@ -150,3 +150,31 @@ DROP POLICY IF EXISTS "Public update cms-media" ON storage.objects;
 CREATE POLICY "Public update cms-media" ON storage.objects
   FOR UPDATE USING (bucket_id = 'cms-media') WITH CHECK (bucket_id = 'cms-media');
 
+/* 6. THƯ VIỆN MÔ HÌNH 3D (.GLB) DÙNG CHUNG & PHÂN QUYỀN ADMIN/GIÁO VIÊN (model_3d_library) */
+CREATE TABLE IF NOT EXISTS public.model_3d_library (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  url TEXT NOT NULL,
+  file_hash TEXT NOT NULL,
+  file_size_bytes BIGINT DEFAULT 0,
+  triangle_count INTEGER DEFAULT 0,
+  mesh_count INTEGER DEFAULT 0,
+  optimize_preset TEXT DEFAULT 'balanced',
+  owner_id TEXT,
+  owner_name TEXT,
+  owner_email TEXT,
+  owner_role TEXT DEFAULT 'teacher',
+  sort_order INTEGER DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_model_3d_library_hash ON public.model_3d_library (file_hash);
+CREATE INDEX IF NOT EXISTS idx_model_3d_library_owner ON public.model_3d_library (owner_id);
+
+ALTER TABLE public.model_3d_library ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow all on model_3d_library" ON public.model_3d_library;
+CREATE POLICY "Allow all on model_3d_library" ON public.model_3d_library
+  FOR ALL USING (true) WITH CHECK (true);
+

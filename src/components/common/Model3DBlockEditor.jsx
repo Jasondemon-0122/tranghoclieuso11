@@ -11,12 +11,16 @@ import {
   CheckCircle2,
   AlertTriangle,
   Link as LinkIcon,
-  Zap
+  Zap,
+  FolderOpen
 } from "lucide-react";
 import UiTooltip from "./Tooltip";
 import Model3DViewer from "./Model3DViewer";
+import Model3DLibraryModal from "./Model3DLibraryModal";
 import { RichTextContextEditor, ContextEditableInput } from "./RichTextContextEditor";
 import { uploadMediaToSupabaseStorage } from "../../lib/supabaseClient";
+import { useAuthStore } from "../../store/useAuthStore";
+import { registerModelInLibrary } from "../../utils/modelLibraryService";
 import {
   MODEL_OPTIMIZE_PRESETS,
   MODEL_SIZE_PRESETS,
@@ -27,9 +31,11 @@ import {
 } from "../../utils/glbUtils";
 
 export default function Model3DBlockEditor({ block, onUpdateBlock }) {
+  const { currentUser } = useAuthStore();
   const models = Array.isArray(block.models) && block.models.length > 0 ? block.models : [];
   const [rawBuffers, setRawBuffers] = useState({});
   const [statusMap, setStatusMap] = useState({});
+  const [libraryTargetIdx, setLibraryTargetIdx] = useState(null); // null | number | "append"
 
   const updateModelAt = (idx, patch) => {
     const next = models.map((m, i) => (i === idx ? { ...m, ...patch } : m));
@@ -102,20 +108,32 @@ export default function Model3DBlockEditor({ block, onUpdateBlock }) {
         uploadedToCloud
       };
 
-      const cleanBaseName = fileName.replace(/\.glb$/i, "");
+      const reg = await registerModelInLibrary({
+        buffer: arrayBuffer,
+        fileName,
+        url: finalUrl,
+        fileInfo: finalInfo,
+        optimizePreset: targetPreset,
+        user: currentUser
+      });
+
+      const resolvedModelUrl = reg?.model?.url || finalUrl;
+      const cleanBaseName = (reg?.model?.name || fileName).replace(/\.glb$/i, "");
       const currentName = models[idx]?.name || "";
       const shouldAutoName = !currentName || /^Mô hình 3D #\d+$/i.test(currentName);
 
       updateModelAt(idx, {
-        url: finalUrl,
+        url: resolvedModelUrl,
         name: shouldAutoName ? cleanBaseName : currentName,
         optimizePreset: targetPreset,
         fileInfo: finalInfo
       });
 
-      const cloudNote = uploadedToCloud
-        ? " · Đã lưu lên Supabase Storage"
-        : " · Đã lưu cục bộ (IndexedDB)";
+      const cloudNote = reg?.isDuplicate
+        ? ` · Phát hiện trùng lặp với "${reg.model.name}" — đã tự bỏ bản trùng & dùng lại từ Thư viện`
+        : uploadedToCloud
+        ? " · Đã lưu lên Supabase & Thư viện 3D"
+        : " · Đã lưu vào Thư viện 3D";
 
       setStatusMap((prev) => ({
         ...prev,
@@ -240,21 +258,33 @@ export default function Model3DBlockEditor({ block, onUpdateBlock }) {
 
       {/* Danh sách các mô hình 3D song song */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-stone-600 flex items-center gap-1.5">
             <Box className="w-3.5 h-3.5 text-cyan-700" />
             <span>Danh sách mô hình GLB ({models.length})</span>
           </span>
-          <UiTooltip content="Thêm mô hình 3D song song để học sinh vuốt chuyển hoặc đối sánh">
-            <button
-              type="button"
-              onClick={addModelSlot}
-              className="px-3 py-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-cyan-300 text-cyan-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Thêm mô hình song song</span>
-            </button>
-          </UiTooltip>
+          <div className="flex items-center gap-2">
+            <UiTooltip content="Mở Thư viện Mô hình 3D để chọn lại, quản lý, sắp xếp hoặc xóa mô hình đã tải">
+              <button
+                type="button"
+                onClick={() => setLibraryTargetIdx("append")}
+                className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+                <span>Thư viện 3D</span>
+              </button>
+            </UiTooltip>
+            <UiTooltip content="Thêm mô hình 3D song song để học sinh vuốt chuyển hoặc đối sánh">
+              <button
+                type="button"
+                onClick={addModelSlot}
+                className="px-3 py-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-cyan-300 text-cyan-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Thêm mô hình song song</span>
+              </button>
+            </UiTooltip>
+          </div>
         </div>
 
         {models.map((m, idx) => {
@@ -281,6 +311,16 @@ export default function Model3DBlockEditor({ block, onUpdateBlock }) {
                 </div>
 
                 <div className="flex items-center gap-1.5">
+                  <UiTooltip content="Chọn mô hình có sẵn trong Thư viện 3D (không cần tải lại)">
+                    <button
+                      type="button"
+                      onClick={() => setLibraryTargetIdx(idx)}
+                      className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" />
+                      <span>Thư viện</span>
+                    </button>
+                  </UiTooltip>
                   <label className="px-2.5 py-1 rounded-lg bg-[#8B1A1A] hover:bg-red-900 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs">
                     <Upload className="w-3.5 h-3.5" />
                     <span>Tải file .GLB</span>
@@ -454,6 +494,52 @@ export default function Model3DBlockEditor({ block, onUpdateBlock }) {
           />
         </div>
       )}
+
+      <Model3DLibraryModal
+        isOpen={libraryTargetIdx !== null}
+        onClose={() => setLibraryTargetIdx(null)}
+        currentUser={currentUser}
+        onSelectModel={(libModel) => {
+          const pickedPatch = {
+            name: libModel.name || "Mô hình 3D",
+            url: libModel.url,
+            optimizePreset: libModel.optimize_preset || "balanced",
+            fileInfo: {
+              isValidGlb: true,
+              fileSizeBytes: libModel.file_size_bytes || 0,
+              fileSizeFormatted: formatBytes(libModel.file_size_bytes || 0),
+              optimizedBytes: libModel.file_size_bytes || 0,
+              optimizedFormatted: formatBytes(libModel.file_size_bytes || 0),
+              triangleCount: libModel.triangle_count || 0,
+              meshCount: libModel.mesh_count || 0,
+              performanceLevel: "fast",
+              performanceLabel: "Từ Thư viện"
+            }
+          };
+
+          if (libraryTargetIdx === "append") {
+            const emptyIdx = models.findIndex((m) => !m.url);
+            if (emptyIdx !== -1) {
+              updateModelAt(emptyIdx, pickedPatch);
+            } else {
+              onUpdateBlock({
+                models: [
+                  ...models,
+                  {
+                    id: `m3d-${Date.now()}-${models.length + 1}`,
+                    caption: "",
+                    scale: 1,
+                    ...pickedPatch
+                  }
+                ]
+              });
+            }
+          } else if (typeof libraryTargetIdx === "number") {
+            updateModelAt(libraryTargetIdx, pickedPatch);
+          }
+          setLibraryTargetIdx(null);
+        }}
+      />
     </div>
   );
 }
