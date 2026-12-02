@@ -783,6 +783,17 @@ export const createDefaultSectionBlock = (type) => {
         ]
       };
       break;
+    case "open-question":
+      blockData = {
+        id: `blk-openq-${ts}`,
+        type: "open-question",
+        title: "Câu Hỏi Mở Rộng & Suy Ngẫm",
+        question: "Theo em, bài học kinh nghiệm lớn nhất rút ra từ cuộc cải cách này đối với công cuộc xây dựng đất nước hiện nay là gì?",
+        hint: "Gợi ý: Liên hệ tới vai trò của nhân tài, giáo dục và tinh thần đổi mới sáng tạo.",
+        placeholder: "Nhập suy nghĩ, phân tích riêng của em tại đây...",
+        customBlockedWords: ""
+      };
+      break;
     default:
       blockData = {
         id: `blk-custom-${ts}`,

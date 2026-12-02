@@ -42,6 +42,7 @@ import {
   MessageSquare
 } from "lucide-react";
 import Model3DViewer from "../components/common/Model3DViewer";
+import OpenQuestionBlock from "../components/common/OpenQuestionBlock";
 import { getFontFamilyCss } from "../data/fontsData";
 import { getSafeMediaUrl, detectMediaType } from "../utils/mediaUtils";
 
@@ -2114,6 +2115,30 @@ export default function LandingPage() {
                   models={block.models || []}
                   sizePreset={block.sizePreset || "medium"}
                   allowCompare={block.allowCompare !== false}
+                />
+              </div>
+            );
+          }
+
+          if (block.type === "open-question") {
+            return (
+              <div key={block.id || bIdx} className="my-4">
+                <OpenQuestionBlock
+                  block={block}
+                  studentKey={studentKey}
+                  tabTypo={tabTypo}
+                  onSubmitAnswer={async (cleanAnswer) => {
+                    await addStudentLog({
+                      studentName: currentUser?.name || currentUser?.username || "Học sinh",
+                      className: currentUser?.className || "11A1",
+                      reformId: currentReform.id,
+                      reformTitle: currentReform.title,
+                      timeSpent: "Câu hỏi mở rộng",
+                      status: "Đã trả lời mở rộng",
+                      confidence: "high",
+                      question: `[${block.title || "Câu hỏi mở rộng"}] ${cleanAnswer}`
+                    });
+                  }}
                 />
               </div>
             );

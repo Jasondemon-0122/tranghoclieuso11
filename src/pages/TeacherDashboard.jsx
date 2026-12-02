@@ -103,6 +103,7 @@ import TextFormatContextMenu from "../components/common/TextFormatContextMenu";
 import { RichTextContextEditor, ContextEditableInput } from "../components/common/RichTextContextEditor";
 import Model3DBlockEditor from "../components/common/Model3DBlockEditor";
 import Model3DViewer from "../components/common/Model3DViewer";
+import OpenQuestionBlock from "../components/common/OpenQuestionBlock";
 import { FormattedText, stripRichHtml } from "../utils/richTextUtils";
 import { convertGoogleDriveUrl, getSafeMediaUrl } from "../utils/mediaUtils";
 
@@ -4149,6 +4150,17 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                     <span>Mô hình 3D</span>
                                   </button>
                                 </UiTooltip>
+
+                                <UiTooltip content="Câu hỏi mở rộng: Học sinh tự viết suy nghĩ vào ô trả lời, có bộ lọc tự động loại bỏ từ ngữ thô tục/xúc phạm.">
+                                  <button
+                                    type="button"
+                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("open-question"))}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:border-teal-400 hover:bg-teal-50/60 text-stone-700 hover:text-teal-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <HelpCircle className="w-3.5 h-3.5 text-teal-700" />
+                                    <span>Câu hỏi mở rộng</span>
+                                  </button>
+                                </UiTooltip>
                               </div>
 
                               {/* 3. Danh sách các khối nội dung (Canvas) */}
@@ -4309,6 +4321,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                   ? "bg-purple-50 text-purple-800 border border-purple-200"
                                                   : block.type === "model3d"
                                                   ? "bg-cyan-50 text-cyan-800 border border-cyan-200"
+                                                  : block.type === "open-question"
+                                                  ? "bg-teal-50 text-teal-800 border border-teal-200"
                                                   : "bg-stone-100 text-stone-800 border border-stone-200"
                                               }`}
                                             >
@@ -4320,7 +4334,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                               {block.type === "callout" && <><MessageSquareQuote className="w-3 h-3" /><span>Trích dẫn</span></>}
                                               {block.type === "embed" && <><ExternalLink className="w-3 h-3" /><span>Form / Link</span></>}
                                               {block.type === "model3d" && <><Box className="w-3 h-3" /><span>Mô hình 3D</span></>}
-                                              {!["text", "image", "video", "media-text", "columns-2", "callout", "embed", "model3d"].includes(block.type) && (
+                                              {block.type === "open-question" && <><HelpCircle className="w-3 h-3" /><span>Câu hỏi mở rộng</span></>}
+                                              {!["text", "image", "video", "media-text", "columns-2", "callout", "embed", "model3d", "open-question"].includes(block.type) && (
                                                 <><Folder className="w-3 h-3" /><span>Tài liệu</span></>
                                               )}
                                             </span>
@@ -5262,6 +5277,76 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                             }
                                           />
                                         )}
+
+                                        {/* 9. KHỐI CÂU HỎI MỞ RỘNG (CÓ LỌC TỪ KHÓA THÔ TỤC) */}
+                                        {block.type === "open-question" && (
+                                          <div className="space-y-3">
+                                            <div>
+                                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
+                                                Tiêu Đề Khối Câu Hỏi
+                                              </label>
+                                              <ContextEditableInput
+                                                value={block.title || ""}
+                                                onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { title: e.target.value })}
+                                                placeholder="Ví dụ: Câu Hỏi Mở Rộng & Suy Ngẫm..."
+                                                className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A] bg-white"
+                                                fontValue={block.headingFont || tabTypography.headingFont}
+                                                sizeValue={block.headingSize || "18px"}
+                                                colorValue={block.headingColor || tabTypography.headingColor || "#0F2942"}
+                                                onFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
+                                                onSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingSize: sz })}
+                                                onColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
+                                              />
+                                            </div>
+
+                                            <div>
+                                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
+                                                Nội Dung Câu Hỏi Dành Cho Học Sinh *
+                                              </label>
+                                              <RichTextContextEditor
+                                                rows={3}
+                                                value={block.question || ""}
+                                                onChange={(val) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { question: val })}
+                                                placeholder="Nhập câu hỏi mở rộng để học sinh tự suy nghĩ và trình bày quan điểm..."
+                                                className="text-xs text-stone-800"
+                                              />
+                                            </div>
+
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                              <div>
+                                                <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
+                                                  Gợi Ý Trả Lời (Tùy chọn)
+                                                </label>
+                                                <input
+                                                  type="text"
+                                                  value={block.hint || ""}
+                                                  onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { hint: e.target.value })}
+                                                  placeholder="Ví dụ: Liên hệ thực tiễn đất nước hiện nay..."
+                                                  className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs focus:outline-none focus:border-[#8B1A1A] bg-white"
+                                                />
+                                              </div>
+                                              <div>
+                                                <div className="flex items-center justify-between mb-1">
+                                                  <label className="text-[11px] font-bold uppercase text-gray-600">
+                                                    Từ Khóa Cấm Bổ Sung
+                                                  </label>
+                                                  <UiTooltip content="Hệ thống đã bật sẵn bộ lọc từ ngữ bậy, thô tục, xúc phạm tiếng Việt & tiếng Anh. Thầy cô có thể nhập thêm từ khóa riêng (cách nhau bằng dấu phẩy).">
+                                                    <span className="text-[10px] font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200 cursor-help">
+                                                      Đã bật lọc thô tục
+                                                    </span>
+                                                  </UiTooltip>
+                                                </div>
+                                                <input
+                                                  type="text"
+                                                  value={block.customBlockedWords || ""}
+                                                  onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { customBlockedWords: e.target.value })}
+                                                  placeholder="Ví dụ: spam, quảng cáo, từ cấm riêng..."
+                                                  className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs focus:outline-none focus:border-[#8B1A1A] bg-white"
+                                                />
+                                              </div>
+                                            </div>
+                                          </div>
+                                        )}
                                           </div>
                                         )}
                                       </div>
@@ -5297,7 +5382,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                 { type: "media-text", label: "Ảnh + Chữ", Icon: LayoutPanelLeft, color: "text-amber-700", tip: "Ảnh minh họa kèm phân tích" },
                                                 { type: "columns-2", label: "2 Cột", Icon: Columns2, color: "text-indigo-600", tip: "Bố cục 2 cột song song" },
                                                 { type: "callout", label: "Trích dẫn", Icon: MessageSquareQuote, color: "text-rose-600", tip: "Khung ghi chú / danh ngôn" },
-                                                { type: "model3d", label: "Mô hình 3D", Icon: Box, color: "text-cyan-700", tip: "Tải file .GLB, chiếu AR & đối sánh" }
+                                                { type: "model3d", label: "Mô hình 3D", Icon: Box, color: "text-cyan-700", tip: "Tải file .GLB, chiếu AR & đối sánh" },
+                                                { type: "open-question", label: "Câu hỏi mở rộng", Icon: HelpCircle, color: "text-teal-700", tip: "Học sinh tự trả lời + lọc từ thô tục" }
                                               ].map(({ type, label, Icon, color, tip }) => (
                                                 <UiTooltip key={type} content={tip}>
                                                   <button
@@ -5333,6 +5419,76 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                               updateReformSectionBlock(currentReform.id, secIdx, block.id, patch)
                                             }
                                           />
+                                        )}
+
+                                        {/* 9. KHỐI CÂU HỎI MỞ RỘNG (CÓ LỌC TỪ KHÓA THÔ TỤC) */}
+                                        {block.type === "open-question" && (
+                                          <div className="space-y-3">
+                                            <div>
+                                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
+                                                Tiêu Đề Khối Câu Hỏi
+                                              </label>
+                                              <ContextEditableInput
+                                                value={block.title || ""}
+                                                onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { title: e.target.value })}
+                                                placeholder="Ví dụ: Câu Hỏi Mở Rộng & Suy Ngẫm..."
+                                                className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A] bg-white"
+                                                fontValue={block.headingFont || tabTypography.headingFont}
+                                                sizeValue={block.headingSize || "18px"}
+                                                colorValue={block.headingColor || tabTypography.headingColor || "#0F2942"}
+                                                onFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
+                                                onSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingSize: sz })}
+                                                onColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
+                                              />
+                                            </div>
+
+                                            <div>
+                                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
+                                                Nội Dung Câu Hỏi Dành Cho Học Sinh *
+                                              </label>
+                                              <RichTextContextEditor
+                                                rows={3}
+                                                value={block.question || ""}
+                                                onChange={(val) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { question: val })}
+                                                placeholder="Nhập câu hỏi mở rộng để học sinh tự suy nghĩ và trình bày quan điểm..."
+                                                className="text-xs text-stone-800"
+                                              />
+                                            </div>
+
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                              <div>
+                                                <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
+                                                  Gợi Ý Trả Lời (Tùy chọn)
+                                                </label>
+                                                <input
+                                                  type="text"
+                                                  value={block.hint || ""}
+                                                  onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { hint: e.target.value })}
+                                                  placeholder="Ví dụ: Liên hệ thực tiễn đất nước hiện nay..."
+                                                  className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs focus:outline-none focus:border-[#8B1A1A] bg-white"
+                                                />
+                                              </div>
+                                              <div>
+                                                <div className="flex items-center justify-between mb-1">
+                                                  <label className="text-[11px] font-bold uppercase text-gray-600">
+                                                    Từ Khóa Cấm Bổ Sung
+                                                  </label>
+                                                  <UiTooltip content="Hệ thống đã bật sẵn bộ lọc từ ngữ bậy, thô tục, xúc phạm tiếng Việt & tiếng Anh. Thầy cô có thể nhập thêm từ khóa riêng (cách nhau bằng dấu phẩy).">
+                                                    <span className="text-[10px] font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200 cursor-help">
+                                                      Đã bật lọc thô tục
+                                                    </span>
+                                                  </UiTooltip>
+                                                </div>
+                                                <input
+                                                  type="text"
+                                                  value={block.customBlockedWords || ""}
+                                                  onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { customBlockedWords: e.target.value })}
+                                                  placeholder="Ví dụ: spam, quảng cáo, từ cấm riêng..."
+                                                  className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs focus:outline-none focus:border-[#8B1A1A] bg-white"
+                                                />
+                                              </div>
+                                            </div>
+                                          </div>
                                         )}
                                           </div>
                                         )}
@@ -5449,6 +5605,16 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                     >
                                       <Box className="w-3.5 h-3.5 text-cyan-700" />
                                       <span>Mô hình 3D</span>
+                                    </button>
+                                  </UiTooltip>
+                                  <UiTooltip content="Thêm Câu hỏi mở rộng cho học sinh trả lời">
+                                    <button
+                                      type="button"
+                                      onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("open-question"))}
+                                      className="px-3 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-teal-400 hover:bg-teal-50/50 text-stone-600 hover:text-teal-800 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    >
+                                      <HelpCircle className="w-3.5 h-3.5 text-teal-700" />
+                                      <span>Câu hỏi mở rộng</span>
                                     </button>
                                   </UiTooltip>
                                 </div>
@@ -9332,6 +9498,16 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                   isPreview={true}
                 />
               </div>
+            );
+          }
+
+          if (block.type === "open-question") {
+            return wrapWithReqBadge(
+              <OpenQuestionBlock
+                block={block}
+                tabTypo={previewTabTypo}
+                isPreview={true}
+              />
             );
           }
 
