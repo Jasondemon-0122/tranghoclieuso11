@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import "@google/model-viewer";
+import { ModelViewerElement } from "@google/model-viewer";
 import {
   Box,
   ChevronLeft,
@@ -10,9 +11,35 @@ import {
   Smartphone,
   Link2,
   Sparkles,
-  AlertCircle
+  AlertCircle,
+  RefreshCw
 } from "lucide-react";
 import { MODEL_SIZE_PRESETS, getSafeGlbUrl } from "../../utils/glbUtils";
+
+// Cấu hình decoder cho mô hình GLB nén Draco / Meshopt (hỗ trợ cả file Blender/Tripo/Sketchfab)
+if (typeof window !== "undefined" && ModelViewerElement) {
+  ModelViewerElement.dracoDecoderLocation =
+    "https://www.gstatic.com/draco/versioned/decoders/1.5.7/";
+  ModelViewerElement.meshoptDecoderLocation =
+    "https://cdn.jsdelivr.net/npm/meshoptimizer@0.21.0/meshopt_decoder.js";
+}
+
+function dataUrlToBlobUrl(dataUrl) {
+  try {
+    const commaIdx = dataUrl.indexOf(",");
+    if (commaIdx === -1) return dataUrl;
+    const base64 = dataUrl.slice(commaIdx + 1);
+    const binStr = atob(base64);
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) {
+      bytes[i] = binStr.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: "model/gltf-binary" });
+    return URL.createObjectURL(blob);
+  } catch {
+    return dataUrl;
+  }
+}
 
 /**
  * Trình xem mô hình 3D (.glb) tương tác cho cả CMS (xem trước) & Trang Học Sinh:
@@ -34,15 +61,82 @@ function SingleModelViewport({
   const viewerRef = viewerRefExternal || internalRef;
   const [arSupportedHint, setArSupportedHint] = useState("");
   const [loadError, setLoadError] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [loadProgress, setLoadProgress] = useState(0);
+  const [showSlowRetry, setShowSlowRetry] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [resolvedSrc, setResolvedSrc] = useState("");
 
-  const safeSrc = getSafeGlbUrl(model?.url || "");
+  const rawSafeSrc = getSafeGlbUrl(model?.url || "");
   const scaleVal = model?.scale || 1;
   const scaleStr = `${scaleVal} ${scaleVal} ${scaleVal}`;
 
+  // Chuyển DataURL dung lượng lớn thành Blob URL để trình duyệt nạp nhị phân cực nhanh
   useEffect(() => {
     setLoadError(false);
+    setIsLoaded(false);
+    setLoadProgress(0);
+    setShowSlowRetry(false);
     setArSupportedHint("");
-  }, [safeSrc]);
+
+    if (!rawSafeSrc) {
+      setResolvedSrc("");
+      return;
+    }
+
+    let createdBlobUrl = null;
+    if (rawSafeSrc.startsWith("data:")) {
+      createdBlobUrl = dataUrlToBlobUrl(rawSafeSrc);
+      setResolvedSrc(createdBlobUrl);
+    } else {
+      setResolvedSrc(rawSafeSrc);
+    }
+
+    return () => {
+      if (createdBlobUrl && createdBlobUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(createdBlobUrl);
+      }
+    };
+  }, [rawSafeSrc, reloadNonce]);
+
+  // Theo dõi tiến trình tải % và sự kiện load/error thực tế từ <model-viewer>
+  useEffect(() => {
+    const el = viewerRef.current;
+    if (!el || !resolvedSrc) return;
+
+    const onProgress = (ev) => {
+      const pct = Math.round((ev?.detail?.totalProgress || 0) * 100);
+      setLoadProgress(pct);
+      if (pct >= 100) {
+        setShowSlowRetry(false);
+      }
+    };
+    const onLoad = () => {
+      setLoadProgress(100);
+      setIsLoaded(true);
+      setLoadError(false);
+      setShowSlowRetry(false);
+    };
+    const onError = () => {
+      setLoadError(true);
+      setIsLoaded(false);
+    };
+
+    el.addEventListener("progress", onProgress);
+    el.addEventListener("load", onLoad);
+    el.addEventListener("error", onError);
+
+    const slowTimer = setTimeout(() => {
+      setShowSlowRetry(true);
+    }, 15000);
+
+    return () => {
+      el.removeEventListener("progress", onProgress);
+      el.removeEventListener("load", onLoad);
+      el.removeEventListener("error", onError);
+      clearTimeout(slowTimer);
+    };
+  }, [viewerRef, resolvedSrc, reloadNonce]);
 
   useEffect(() => {
     const el = viewerRef.current;
@@ -76,7 +170,7 @@ function SingleModelViewport({
     el.fieldOfView = "auto";
   };
 
-  if (!safeSrc) {
+  if (!rawSafeSrc) {
     return (
       <div className={`${heightClass} w-full rounded-2xl bg-stone-100 border-2 border-dashed border-stone-300 flex flex-col items-center justify-center text-stone-500 p-6 text-center gap-2`}>
         <Box className="w-10 h-10 text-stone-400" />
@@ -91,40 +185,74 @@ function SingleModelViewport({
       className={`relative w-full ${heightClass} rounded-2xl overflow-hidden bg-gradient-to-b from-slate-900 via-[#0F2942] to-slate-950 border border-stone-300 shadow-lg group`}
       style={{ minHeight: `${heightPx}px` }}
     >
-      <model-viewer
-        key={safeSrc}
-        ref={viewerRef}
-        src={safeSrc}
-        alt={model?.name || "Mô hình 3D lịch sử"}
-        ar
-        ar-modes="webxr scene-viewer quick-look"
-        ar-scale="auto"
-        camera-controls
-        touch-action="pan-y"
-        auto-rotate={autoRotate ? "" : undefined}
-        rotation-per-second="18deg"
-        environment-image="neutral"
-        shadow-intensity="1"
-        exposure="1.05"
-        scale={scaleStr}
-        loading="eager"
-        onError={() => setLoadError(true)}
-        style={{ width: "100%", height: "100%", minHeight: `${heightPx}px`, display: "block", backgroundColor: "transparent" }}
-      >
-        <div slot="poster" className="w-full h-full flex flex-col items-center justify-center text-amber-200/90 gap-2">
+      {resolvedSrc && (
+        <model-viewer
+          key={`${resolvedSrc}-${reloadNonce}`}
+          ref={viewerRef}
+          src={resolvedSrc}
+          alt={model?.name || "Mô hình 3D lịch sử"}
+          ar
+          ar-modes="webxr scene-viewer quick-look"
+          ar-scale="auto"
+          camera-controls
+          touch-action="pan-y"
+          auto-rotate={autoRotate ? "" : undefined}
+          rotation-per-second="18deg"
+          environment-image="neutral"
+          shadow-intensity="1"
+          exposure="1.05"
+          scale={scaleStr}
+          loading="eager"
+          style={{ width: "100%", height: "100%", minHeight: `${heightPx}px`, display: "block", backgroundColor: "transparent" }}
+        >
+          <button slot="ar-button" className="hidden" aria-hidden="true" />
+        </model-viewer>
+      )}
+
+      {/* Overlay tiến trình tải % mượt mà */}
+      {!isLoaded && !loadError && (
+        <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-xs flex flex-col items-center justify-center text-center p-5 gap-3 z-10 pointer-events-auto">
           <Box className="w-9 h-9 animate-pulse text-amber-300" />
-          <span className="text-xs font-semibold">Đang tải mô hình 3D...</span>
+          <div className="w-48 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-bold text-amber-200">
+              <span>Đang nạp mô hình 3D...</span>
+              <span className="font-mono">{loadProgress}%</span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-amber-400 to-amber-300 transition-all duration-200 rounded-full"
+                style={{ width: `${Math.max(8, loadProgress)}%` }}
+              />
+            </div>
+          </div>
+          {showSlowRetry && (
+            <button
+              type="button"
+              onClick={() => setReloadNonce((n) => n + 1)}
+              className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold flex items-center gap-1.5 border border-white/20 transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Tải lại mô hình</span>
+            </button>
+          )}
         </div>
-        <button slot="ar-button" className="hidden" aria-hidden="true" />
-      </model-viewer>
+      )}
 
       {loadError && (
-        <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center text-center p-5 gap-2 text-amber-200">
+        <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center text-center p-5 gap-2.5 text-amber-200 z-10">
           <AlertCircle className="w-8 h-8 text-red-400" />
           <p className="text-xs font-bold">Không thể tải mô hình 3D từ đường dẫn này</p>
           <p className="text-[11px] text-stone-300 max-w-sm">
             Kiểm tra lại file .glb hợp lệ hoặc quyền truy cập công khai (CORS) của liên kết.
           </p>
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0F2942] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Thử tải lại</span>
+          </button>
         </div>
       )}
 
@@ -208,6 +336,16 @@ export default function Model3DViewer({
   const sizeMeta = MODEL_SIZE_PRESETS.find((s) => s.id === sizePreset) || MODEL_SIZE_PRESETS[1];
   const canCompare = allowCompare && validModels.length >= 2;
   const activeModel = validModels[activeIdx] || validModels[0];
+
+  // Nạp trước ngầm mô hình kế tiếp (nếu là URL mạng) để chuyển qua lại mượt mà
+  useEffect(() => {
+    if (validModels.length <= 1) return;
+    const nextModel = validModels[(activeIdx + 1) % validModels.length];
+    const nextUrl = getSafeGlbUrl(nextModel?.url || "");
+    if (nextUrl && nextUrl.startsWith("http")) {
+      fetch(nextUrl, { mode: "cors" }).catch(() => {});
+    }
+  }, [activeIdx, validModels]);
 
   const handlePrev = () => {
     if (validModels.length <= 1) return;

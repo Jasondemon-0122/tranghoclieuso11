@@ -175,6 +175,22 @@ export function inspectGlbArrayBuffer(arrayBuffer, fileName = "model.glb") {
   }
 }
 
+function hasAlphaTransparency(ctx, w, h) {
+  try {
+    const stepX = Math.max(1, Math.floor(w / 32));
+    const stepY = Math.max(1, Math.floor(h / 32));
+    const data = ctx.getImageData(0, 0, w, h).data;
+    for (let y = 0; y < h; y += stepY) {
+      for (let x = 0; x < w; x += stepX) {
+        if (data[(y * w + x) * 4 + 3] < 250) return true;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
 async function recompressImageBytes(bytes, mimeType, maxTexSize, quality) {
   const blob = new Blob([bytes], { type: mimeType || "image/png" });
   const bitmap = await createImageBitmap(blob);
@@ -191,9 +207,12 @@ async function recompressImageBytes(bytes, mimeType, maxTexSize, quality) {
   ctx.drawImage(bitmap, 0, 0, targetW, targetH);
   if (typeof bitmap.close === "function") bitmap.close();
 
-  // Giữ PNG nếu có thể cần alpha, hoặc dùng WebP (hỗ trợ alpha + nhẹ hơn nhiều)
-  const targetMime = "image/webp";
-  const outBlob = await new Promise((resolve) => canvas.toBlob(resolve, targetMime, quality));
+  // Dùng chuẩn glTF 2.0 gốc: PNG nếu có nền trong suốt, JPEG cho mọi ảnh đục để tải nhanh & tương thích 100%
+  const needsAlpha = mimeType === "image/png" && hasAlphaTransparency(ctx, targetW, targetH);
+  const targetMime = needsAlpha ? "image/png" : "image/jpeg";
+  const outBlob = await new Promise((resolve) =>
+    canvas.toBlob(resolve, targetMime, needsAlpha ? undefined : quality)
+  );
   if (!outBlob) return null;
 
   const outBuf = new Uint8Array(await outBlob.arrayBuffer());
