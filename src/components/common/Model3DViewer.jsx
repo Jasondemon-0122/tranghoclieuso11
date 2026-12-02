@@ -86,8 +86,9 @@ function SingleModelViewport({
   }
 
   return (
-    <div className="relative rounded-2xl overflow-hidden bg-gradient-to-b from-slate-900 via-[#0F2942] to-slate-950 border border-stone-300 shadow-lg group">
+    <div className={`relative w-full ${heightClass} rounded-2xl overflow-hidden bg-gradient-to-b from-slate-900 via-[#0F2942] to-slate-950 border border-stone-300 shadow-lg group`}>
       <model-viewer
+        key={safeSrc}
         ref={viewerRef}
         src={safeSrc}
         alt={model?.name || "Mô hình 3D lịch sử"}
@@ -98,14 +99,18 @@ function SingleModelViewport({
         touch-action="pan-y"
         auto-rotate={autoRotate ? "" : undefined}
         rotation-per-second="18deg"
+        environment-image="neutral"
         shadow-intensity="1"
         exposure="1.05"
         scale={scaleStr}
         loading="eager"
         onError={() => setLoadError(true)}
-        style={{ width: "100%", height: "100%", backgroundColor: "transparent" }}
-        class={heightClass}
+        style={{ width: "100%", height: "100%", display: "block", backgroundColor: "transparent" }}
       >
+        <div slot="poster" className="w-full h-full flex flex-col items-center justify-center text-amber-200/90 gap-2">
+          <Box className="w-9 h-9 animate-pulse text-amber-300" />
+          <span className="text-xs font-semibold">Đang tải mô hình 3D...</span>
+        </div>
         <button slot="ar-button" className="hidden" aria-hidden="true" />
       </model-viewer>
 
