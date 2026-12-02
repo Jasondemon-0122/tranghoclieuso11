@@ -4633,12 +4633,17 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                 <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
                                                   Tiêu Đề Video
                                                 </label>
-                                                <input
-                                                  type="text"
+                                                <ContextEditableInput
                                                   value={block.title || ""}
                                                   onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { title: e.target.value })}
                                                   placeholder="Ví dụ: Phim tư liệu: Bối cảnh lịch sử..."
-                                                  className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A]"
+                                                  className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A] bg-white"
+                                                  fontValue={block.headingFont || tabTypography.headingFont}
+                                                  sizeValue={block.headingSize || "18px"}
+                                                  colorValue={block.headingColor || tabTypography.headingColor || "#8B1A1A"}
+                                                  onFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
+                                                  onSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingSize: sz })}
+                                                  onColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
                                                 />
                                               </div>
                                             </div>
@@ -4647,12 +4652,18 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                               <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
                                                 Hướng Dẫn / Câu Hỏi Định Hướng Cho Học Sinh Khi Xem
                                               </label>
-                                              <textarea
-                                                rows="2"
+                                              <RichTextContextEditor
+                                                rows={2}
                                                 value={block.description || ""}
-                                                onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { description: e.target.value })}
+                                                onChange={(val) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { description: val })}
                                                 placeholder="Gợi ý những chi tiết học sinh cần lưu ý trong video..."
-                                                className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs focus:outline-none focus:border-[#8B1A1A]"
+                                                className="text-xs text-stone-700"
+                                                blockFont={block.descFont || tabTypography.descFont}
+                                                blockSize={block.fontSize || "13px"}
+                                                blockColor={block.textColor || "#475569"}
+                                                onBlockFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { descFont: f })}
+                                                onBlockSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { fontSize: sz })}
+                                                onBlockColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { textColor: c })}
                                               />
                                             </div>
 
@@ -4786,15 +4797,20 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                 </span>
                                                 <div>
                                                   <label className="block text-[10px] font-bold uppercase text-stone-600 mb-0.5">Tiêu Đề</label>
-                                                  <input
-                                                    type="text"
+                                                  <ContextEditableInput
                                                     value={block.col1?.title || ""}
                                                     onChange={(e) => {
                                                       updateReformSectionBlock(currentReform.id, secIdx, block.id, {
                                                         col1: { ...(block.col1 || {}), title: e.target.value }
                                                       });
                                                     }}
-                                                    className="w-full px-2.5 py-1 rounded border border-gray-300 text-xs font-bold"
+                                                    className="w-full px-2.5 py-1 rounded border border-gray-300 text-xs font-bold bg-white"
+                                                    fontValue={block.col1?.headingFont || tabTypography.headingFont}
+                                                    sizeValue={block.col1?.headingSize || "16px"}
+                                                    colorValue={block.col1?.headingColor || "#8B1A1A"}
+                                                    onFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { col1: { ...(block.col1 || {}), headingFont: f } })}
+                                                    onSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { col1: { ...(block.col1 || {}), headingSize: sz } })}
+                                                    onColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { col1: { ...(block.col1 || {}), headingColor: c } })}
                                                   />
                                                 </div>
                                                 <div>
@@ -4838,15 +4854,20 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                 </span>
                                                 <div>
                                                   <label className="block text-[10px] font-bold uppercase text-stone-600 mb-0.5">Tiêu Đề</label>
-                                                  <input
-                                                    type="text"
+                                                  <ContextEditableInput
                                                     value={block.col2?.title || ""}
                                                     onChange={(e) => {
                                                       updateReformSectionBlock(currentReform.id, secIdx, block.id, {
                                                         col2: { ...(block.col2 || {}), title: e.target.value }
                                                       });
                                                     }}
-                                                    className="w-full px-2.5 py-1 rounded border border-gray-300 text-xs font-bold"
+                                                    className="w-full px-2.5 py-1 rounded border border-gray-300 text-xs font-bold bg-white"
+                                                    fontValue={block.col2?.headingFont || tabTypography.headingFont}
+                                                    sizeValue={block.col2?.headingSize || "16px"}
+                                                    colorValue={block.col2?.headingColor || "#0F2942"}
+                                                    onFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { col2: { ...(block.col2 || {}), headingFont: f } })}
+                                                    onSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { col2: { ...(block.col2 || {}), headingSize: sz } })}
+                                                    onColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { col2: { ...(block.col2 || {}), headingColor: c } })}
                                                   />
                                                 </div>
                                                 <div>
@@ -4970,12 +4991,17 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                               <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
                                                 Tiêu Đề Danh Mục Tài Liệu
                                               </label>
-                                              <input
-                                                type="text"
+                                              <ContextEditableInput
                                                 value={block.title || ""}
                                                 onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { title: e.target.value })}
                                                 placeholder="Hồ sơ tài liệu nghiên cứu..."
-                                                className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A]"
+                                                className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A] bg-white"
+                                                fontValue={block.headingFont || tabTypography.headingFont}
+                                                sizeValue={block.headingSize || "16px"}
+                                                colorValue={block.headingColor || tabTypography.headingColor || "#8B1A1A"}
+                                                onFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
+                                                onSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingSize: sz })}
+                                                onColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
                                               />
                                             </div>
 
@@ -5073,12 +5099,17 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                 <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
                                                   Tiêu Đề Khảo Sát / Biểu Mẫu Trực Tuyến
                                                 </label>
-                                                <input
-                                                  type="text"
+                                                <ContextEditableInput
                                                   value={block.title || ""}
                                                   onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { title: e.target.value })}
                                                   placeholder="Ví dụ: Phiếu trắc nghiệm củng cố bài học..."
-                                                  className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A]"
+                                                  className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A] bg-white"
+                                                  fontValue={block.headingFont || tabTypography.headingFont}
+                                                  sizeValue={block.headingSize || "18px"}
+                                                  colorValue={block.headingColor || tabTypography.headingColor || "#8B1A1A"}
+                                                  onFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
+                                                  onSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingSize: sz })}
+                                                  onColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
                                                 />
                                               </div>
                                               <div>
@@ -5196,12 +5227,18 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                               <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
                                                 Lời Dặn / Hướng Dẫn Học Sinh Trước Khi Làm Bài (Tùy chọn)
                                               </label>
-                                              <textarea
-                                                rows="2"
+                                              <RichTextContextEditor
+                                                rows={2}
                                                 value={block.description || ""}
-                                                onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { description: e.target.value })}
+                                                onChange={(val) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { description: val })}
                                                 placeholder="Ví dụ: Học sinh đọc kỹ câu hỏi và nộp bài trước 21h00 thứ Bảy tuần này..."
-                                                className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs focus:outline-none focus:border-[#8B1A1A]"
+                                                className="text-xs text-stone-700"
+                                                blockFont={block.descFont || tabTypography.descFont}
+                                                blockSize={block.fontSize || "13px"}
+                                                blockColor={block.textColor || "#475569"}
+                                                onBlockFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { descFont: f })}
+                                                onBlockSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { fontSize: sz })}
+                                                onBlockColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { textColor: c })}
                                               />
                                             </div>
 

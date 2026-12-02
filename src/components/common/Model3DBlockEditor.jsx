@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import UiTooltip from "./Tooltip";
 import Model3DViewer from "./Model3DViewer";
+import { RichTextContextEditor, ContextEditableInput } from "./RichTextContextEditor";
 import { uploadMediaToSupabaseStorage } from "../../lib/supabaseClient";
 import {
   MODEL_OPTIMIZE_PRESETS,
@@ -154,30 +155,41 @@ export default function Model3DBlockEditor({ block, onUpdateBlock }) {
 
   return (
     <div className="space-y-4">
-      {/* Tiêu đề & Gợi ý quan sát */}
+      {/* Tiêu đề & Gợi ý quan sát (Hỗ trợ bôi đen / bấm bảng màu chỉnh Font, Cỡ, Màu) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
             Tiêu Đề Khối Mô Hình 3D
           </label>
-          <input
-            type="text"
+          <ContextEditableInput
             value={block.title || ""}
             onChange={(e) => onUpdateBlock({ title: e.target.value })}
             placeholder="Ví dụ: Súng thần cơ & Thành Tây Đô..."
             className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A] bg-white"
+            fontValue={block.headingFont}
+            sizeValue={block.headingSize || "18px"}
+            colorValue={block.headingColor || "#8B1A1A"}
+            onFontChange={(f) => onUpdateBlock({ headingFont: f })}
+            onSizeChange={(sz) => onUpdateBlock({ headingSize: sz })}
+            onColorChange={(c) => onUpdateBlock({ headingColor: c })}
           />
         </div>
         <div>
           <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
             Hướng Dẫn Quan Sát Cho Học Sinh
           </label>
-          <input
-            type="text"
+          <RichTextContextEditor
+            rows={2}
             value={block.description || ""}
-            onChange={(e) => onUpdateBlock({ description: e.target.value })}
+            onChange={(val) => onUpdateBlock({ description: val })}
             placeholder="Ví dụ: Xoay 360° hoặc bấm Chiếu AR lên bàn để quan sát..."
-            className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs focus:outline-none focus:border-[#8B1A1A] bg-white"
+            className="text-xs text-stone-700"
+            blockFont={block.descFont}
+            blockSize={block.fontSize || "13px"}
+            blockColor={block.textColor || "#475569"}
+            onBlockFontChange={(f) => onUpdateBlock({ descFont: f })}
+            onBlockSizeChange={(sz) => onUpdateBlock({ fontSize: sz })}
+            onBlockColorChange={(c) => onUpdateBlock({ textColor: c })}
           />
         </div>
       </div>
