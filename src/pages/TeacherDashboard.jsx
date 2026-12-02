@@ -9,7 +9,9 @@ import {
   parseRosterText,
   createDefaultSectionBlock,
   getEmbedYoutubeUrl,
-  getEmbedUrl
+  getEmbedUrl,
+  getEmbedPlatformInfo,
+  extractIframeSrc
 } from "../data/lessonsData";
 import {
   Palette,
@@ -100,6 +102,7 @@ import UiTooltip from "../components/common/Tooltip";
 import TextFormatContextMenu from "../components/common/TextFormatContextMenu";
 import { RichTextContextEditor, ContextEditableInput } from "../components/common/RichTextContextEditor";
 import Model3DBlockEditor from "../components/common/Model3DBlockEditor";
+import Model3DViewer from "../components/common/Model3DViewer";
 import { FormattedText, stripRichHtml } from "../utils/richTextUtils";
 import { convertGoogleDriveUrl, getSafeMediaUrl } from "../utils/mediaUtils";
 
@@ -376,9 +379,10 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
   const [showAddBlockModal, setShowAddBlockModal] = useState(false);
   const [selectedBlockType, setSelectedBlockType] = useState("notice");
 
-  // Preview Mode: 'desktop' | 'mobile'
+  // Preview Mode: 'desktop' | 'mobile' + tab đang xem trước
   const [previewDevice, setPreviewDevice] = useState("desktop");
   const [showLivePreviewModal, setShowLivePreviewModal] = useState(false);
+  const [previewTabId, setPreviewTabId] = useState("home");
 
   // Handler tạo User mới
   const handleCreateUser = (e) => {
@@ -1355,11 +1359,14 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
               )}
             </div>
 
-            {/* Xem trước */}
+            {/* Xem trước đúng trang/tab đang chỉnh sửa */}
             <button
-              onClick={() => setShowLivePreviewModal(true)}
+              onClick={() => {
+                setPreviewTabId(activeMainTabId || "home");
+                setShowLivePreviewModal(true);
+              }}
               className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold flex items-center gap-1.5 shadow transition cursor-pointer"
-              title="Xem trước trang giống Google Sites"
+              title="Xem trước trực tiếp trang/chuyên đề đang chỉnh sửa"
             >
               <Eye className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Xem Trước</span>
@@ -5071,20 +5078,34 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                             </div>
 
                                             <div>
-                                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
-                                                Đường Dẫn Google Forms hoặc Liên Kết Nhúng Ngoài (URL) *
-                                              </label>
+                                              <div className="flex items-center justify-between mb-1 gap-2">
+                                                <label className="text-[11px] font-bold uppercase text-gray-600">
+                                                  Link hoặc Mã Nhúng Iframe (Google Forms, Liveworksheets, Wordwall, Padlet...) *
+                                                </label>
+                                                {block.url && (() => {
+                                                  const pInfo = getEmbedPlatformInfo(block.url);
+                                                  return (
+                                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${pInfo.badgeClass}`}>
+                                                      {pInfo.label}
+                                                    </span>
+                                                  );
+                                                })()}
+                                              </div>
                                               <div className="flex gap-2">
                                                 <input
                                                   type="text"
                                                   value={block.url || ""}
-                                                  onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { url: e.target.value })}
-                                                  placeholder="https://docs.google.com/forms/d/e/.../viewform"
+                                                  onChange={(e) => {
+                                                    const raw = e.target.value;
+                                                    const extracted = extractIframeSrc(raw);
+                                                    updateReformSectionBlock(currentReform.id, secIdx, block.id, { url: extracted });
+                                                  }}
+                                                  placeholder="Dán link hoặc mã <iframe src='...'> của Google Forms, Liveworksheets, Wordwall, Padlet..."
                                                   className="flex-1 px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-mono focus:outline-none focus:border-[#8B1A1A]"
                                                 />
                                                 {block.url && (
                                                   <a
-                                                    href={block.url}
+                                                    href={extractIframeSrc(block.url)}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     className="px-3 py-1.5 rounded-lg border border-stone-300 hover:bg-stone-100 text-stone-700 text-xs font-bold flex items-center gap-1 shrink-0"
@@ -5095,9 +5116,24 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                   </a>
                                                 )}
                                               </div>
-                                              <p className="text-[10px] text-gray-500 mt-1 italic">
-                                                💡 Hỗ trợ: Dán link Google Forms (hệ thống tự động thêm <code className="font-mono text-purple-700 font-bold">?embedded=true</code> để hiển thị trực tiếp), Padlet, Canva, Quizlet, Geogebra...
-                                              </p>
+                                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-stone-500">
+                                                <UiTooltip content="Hỗ trợ tự động chuẩn hóa link hoặc trích xuất từ mã <iframe> của Google Forms, Liveworksheets, Wordwall, Padlet, Quizizz, Canva, Genially, Azota.">
+                                                  <span className="inline-flex items-center gap-1 text-purple-800 font-semibold cursor-help">
+                                                    <Info className="w-3 h-3" />
+                                                    <span>Hỗ trợ đa nền tảng:</span>
+                                                  </span>
+                                                </UiTooltip>
+                                                {["Google Forms", "Liveworksheets", "Wordwall", "Padlet", "Quizizz", "Canva", "Genially", "Azota"].map((plat) => (
+                                                  <span key={plat} className="px-1.5 py-0.5 rounded bg-stone-100 border border-stone-200 text-stone-600 font-medium">
+                                                    {plat}
+                                                  </span>
+                                                ))}
+                                              </div>
+                                              {block.url && getEmbedPlatformInfo(block.url)?.tip && (
+                                                <p className="text-[11px] text-sky-800 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5 mt-1.5">
+                                                  {getEmbedPlatformInfo(block.url).tip}
+                                                </p>
+                                              )}
                                             </div>
 
                                             <div>
@@ -5133,7 +5169,9 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                     src={getEmbedUrl(block.url)}
                                                     title="Preview Form"
                                                     className="w-full h-full border-0"
-                                                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                                                    referrerPolicy="no-referrer-when-downgrade"
+                                                    allow="fullscreen; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals allow-downloads"
                                                   />
                                                 </div>
                                               </div>
@@ -8959,22 +8997,267 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
         </div>
       )}
 
-      {/* ================= MODAL LIVE PREVIEW GOOGLE SITES ================= */}
-      {showLivePreviewModal && (
+      {/* ================= MODAL LIVE PREVIEW (HIỂN THỊ ĐÚNG TRANG ĐANG CHỈNH TRONG CMS) ================= */}
+      {showLivePreviewModal && (() => {
+        const previewMainTabs = (siteData.mainTabs || DEFAULT_MAIN_TABS).filter((t) => t && t.visible !== false);
+        const currentPreviewTab = previewMainTabs.find((t) => t.id === previewTabId) || previewMainTabs[0] || { id: "home", title: "Trang Chủ", type: "home" };
+        const isHomePreview = currentPreviewTab.id === "home" || currentPreviewTab.type === "home";
+        const previewReform = !isHomePreview
+          ? (siteData.reformsList || []).find((r) => r.id === (currentPreviewTab.reformId || currentPreviewTab.id))
+          : null;
+        const previewTabTypo = currentPreviewTab.typography || {
+          headingFont: "montserrat",
+          headingSize: "32px",
+          headingColor: "#8B1A1A",
+          descFont: "sans",
+          descSize: "18px",
+          descColor: "#1E293B",
+          pageBgColor: "#FAF7EE"
+        };
+        const previewSections = (currentPreviewTab.sectionsConfig || [
+          { id: "overview", label: "1. Thông Tin & Ảnh Đại Diện", visible: true },
+          { id: "context", label: "2. Bối Cảnh Lịch Sử", visible: true },
+          { id: "content", label: "3. Nội Dung Cải Cách", visible: true },
+          { id: "significance", label: "4. Ý Nghĩa & Di Sản", visible: true },
+          { id: "resources", label: "5. Tư Liệu & Khảo Sát", visible: true }
+        ]).filter((s) => s && s.visible !== false);
+
+        const renderPreviewBlock = (block, bIdx) => {
+          if (!block) return null;
+          const wrapWithReqBadge = (inner) => (
+            <div key={block.id || bIdx} className="space-y-2">
+              {block.isRequired && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-800 text-[10px] font-bold">
+                  <Lock className="w-3 h-3" />
+                  <span>Bắt buộc ({block.minStudyTime || 30}s)</span>
+                </span>
+              )}
+              {inner}
+            </div>
+          );
+
+          if (block.type === "text") {
+            const boxStyle =
+              block.style === "highlight"
+                ? "bg-amber-50/90 border-l-4 border-amber-500 p-4 rounded-r-xl"
+                : block.style === "quote"
+                ? "bg-red-50/70 border-l-4 border-[#8B1A1A] p-4 rounded-r-xl italic"
+                : "bg-white/80 p-4 rounded-xl border border-stone-200";
+            return wrapWithReqBadge(
+              <div className={`${boxStyle} space-y-1.5`}>
+                {block.title && (
+                  <h4
+                    className="font-bold uppercase"
+                    style={{
+                      fontFamily: getFontFamilyCss(block.headingFont || previewTabTypo.headingFont),
+                      fontSize: block.headingSize || "17px",
+                      color: block.headingColor || previewTabTypo.headingColor || "#8B1A1A"
+                    }}
+                  >
+                    {block.title}
+                  </h4>
+                )}
+                <FormattedText
+                  as="div"
+                  text={block.content}
+                  className="leading-relaxed whitespace-pre-line text-justify"
+                  style={{
+                    fontFamily: getFontFamilyCss(block.descFont || previewTabTypo.descFont),
+                    fontSize: block.fontSize || previewTabTypo.descSize || "15px",
+                    color: block.textColor || previewTabTypo.descColor || "#1E293B"
+                  }}
+                />
+              </div>
+            );
+          }
+
+          if (block.type === "image") {
+            return wrapWithReqBadge(
+              <div className="space-y-1.5 text-center">
+                <img
+                  src={getSafeMediaUrl(block.imageUrl)}
+                  alt={block.caption || "Ảnh"}
+                  className="w-full max-h-80 object-cover rounded-xl border border-stone-300 shadow"
+                />
+                {block.caption && <p className="text-xs italic text-stone-600">{block.caption}</p>}
+              </div>
+            );
+          }
+
+          if (block.type === "video") {
+            return wrapWithReqBadge(
+              <div className="space-y-2">
+                {block.title && <h4 className="font-bold text-sm text-[#8B1A1A] uppercase">{block.title}</h4>}
+                <div className="aspect-video rounded-xl overflow-hidden bg-black border border-stone-300">
+                  <iframe
+                    src={getEmbedYoutubeUrl(block.videoUrl)}
+                    title={block.title || "Video"}
+                    className="w-full h-full border-0"
+                    allowFullScreen
+                  />
+                </div>
+                {block.description && <p className="text-xs text-stone-600">{block.description}</p>}
+              </div>
+            );
+          }
+
+          if (block.type === "media-text") {
+            return wrapWithReqBadge(
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-stone-50/70 p-4 rounded-xl border border-stone-200">
+                <div className={`md:col-span-5 ${block.layout === "right" ? "md:order-2" : ""}`}>
+                  <img
+                    src={getSafeMediaUrl(block.imageUrl)}
+                    alt={block.caption || block.title || ""}
+                    className="w-full h-48 object-cover rounded-lg border border-stone-300"
+                  />
+                  {block.caption && <p className="text-[11px] italic text-stone-500 mt-1 text-center">{block.caption}</p>}
+                </div>
+                <div className="md:col-span-7 space-y-1.5">
+                  {block.title && (
+                    <h4
+                      className="font-bold uppercase"
+                      style={{
+                        fontFamily: getFontFamilyCss(block.headingFont || previewTabTypo.headingFont),
+                        fontSize: block.headingSize || "16px",
+                        color: block.headingColor || "#8B1A1A"
+                      }}
+                    >
+                      {block.title}
+                    </h4>
+                  )}
+                  <FormattedText
+                    as="div"
+                    text={block.content}
+                    className="leading-relaxed whitespace-pre-line text-justify"
+                    style={{
+                      fontFamily: getFontFamilyCss(block.descFont || previewTabTypo.descFont),
+                      fontSize: block.fontSize || "14px",
+                      color: block.textColor || "#1E293B"
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          }
+
+          if (block.type === "columns-2") {
+            return wrapWithReqBadge(
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {[block.col1, block.col2].map((col, idx) => (
+                  <div key={idx} className="p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-1.5">
+                    <h5 className="font-bold text-sm text-[#8B1A1A]">{col?.title || `Cột ${idx + 1}`}</h5>
+                    <FormattedText as="div" text={col?.content} className="text-xs text-stone-700 whitespace-pre-line" />
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
+          if (block.type === "callout") {
+            return wrapWithReqBadge(
+              <div className="p-4 rounded-xl bg-amber-50 border-l-4 border-amber-600 space-y-1">
+                <h5
+                  className="font-bold uppercase"
+                  style={{
+                    fontFamily: getFontFamilyCss(block.headingFont || previewTabTypo.headingFont),
+                    fontSize: block.headingSize || "15px",
+                    color: block.headingColor || "#8B1A1A"
+                  }}
+                >
+                  {block.title || "Ghi chú trọng tâm"}
+                </h5>
+                <FormattedText
+                  as="div"
+                  text={block.content}
+                  className="text-xs italic whitespace-pre-line"
+                  style={{
+                    fontFamily: getFontFamilyCss(block.fontFamily || "serif"),
+                    fontSize: block.fontSize || "14px",
+                    color: block.textColor || "#1E293B"
+                  }}
+                />
+              </div>
+            );
+          }
+
+          if (block.type === "resource-list") {
+            return wrapWithReqBadge(
+              <div className="space-y-2">
+                {block.title && <h4 className="font-bold text-sm text-[#8B1A1A] uppercase">{block.title}</h4>}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {(block.items || []).map((item, iIdx) => (
+                    <a
+                      key={iIdx}
+                      href={item.url || "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-3 rounded-xl bg-white border border-stone-200 hover:border-amber-400 flex items-center justify-between text-xs font-bold text-[#0F2942]"
+                    >
+                      <span className="truncate">{item.name}</span>
+                      <ExternalLink className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            );
+          }
+
+          if (block.type === "embed") {
+            const pInfo = getEmbedPlatformInfo(block.url);
+            return wrapWithReqBadge(
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h4 className="font-bold text-sm text-[#8B1A1A] uppercase">{block.title || "Biểu mẫu / Học liệu số"}</h4>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${pInfo.badgeClass}`}>{pInfo.label}</span>
+                  </div>
+                </div>
+                <div className="w-full rounded-xl overflow-hidden border border-stone-300 bg-white" style={{ height: `${Math.min(block.height || 600, 480)}px` }}>
+                  <iframe
+                    src={getEmbedUrl(block.url)}
+                    title={block.title || "Embed"}
+                    className="w-full h-full border-0"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    allow="fullscreen; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals allow-downloads"
+                  />
+                </div>
+              </div>
+            );
+          }
+
+          if (block.type === "model3d") {
+            return wrapWithReqBadge(
+              <div className="space-y-2">
+                {block.title && <h4 className="font-bold text-sm text-[#8B1A1A] uppercase">{block.title}</h4>}
+                <Model3DViewer
+                  models={block.models || []}
+                  sizePreset={block.sizePreset || "medium"}
+                  allowCompare={block.allowCompare !== false}
+                  isPreview={true}
+                />
+              </div>
+            );
+          }
+
+          return null;
+        };
+
+        return (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col p-2 sm:p-4 animate-in fade-in">
-          {/* Thanh điều khiển thiết bị */}
-          <div className="bg-[#0F2942] text-white px-4 py-2.5 rounded-t-xl flex items-center justify-between">
+          {/* Thanh điều khiển thiết bị + Tab đang xem trước */}
+          <div className="bg-[#0F2942] text-white px-4 py-2.5 rounded-t-xl flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">
-                Xem Trước Trực Tiếp (Live Preview)
+                Xem Trước: {currentPreviewTab.title}
               </span>
-              <span className="text-[11px] text-white/60">• Thay đổi thể hiện tức thì</span>
+              <span className="text-[11px] text-white/60 hidden sm:inline">• Đang hiển thị đúng nội dung CMS vừa chỉnh</span>
             </div>
 
             <div className="flex items-center gap-2 bg-black/40 p-1 rounded-lg">
               <button
                 onClick={() => setPreviewDevice("desktop")}
-                className={`p-1.5 rounded text-xs font-bold flex items-center gap-1 ${
+                className={`p-1.5 rounded text-xs font-bold flex items-center gap-1 cursor-pointer ${
                   previewDevice === "desktop" ? "bg-white text-[#0F2942]" : "text-white/80"
                 }`}
                 title="Màn hình Máy tính"
@@ -8984,7 +9267,7 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
               </button>
               <button
                 onClick={() => setPreviewDevice("mobile")}
-                className={`p-1.5 rounded text-xs font-bold flex items-center gap-1 ${
+                className={`p-1.5 rounded text-xs font-bold flex items-center gap-1 cursor-pointer ${
                   previewDevice === "mobile" ? "bg-white text-[#0F2942]" : "text-white/80"
                 }`}
                 title="Màn hình Điện thoại"
@@ -8996,109 +9279,189 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
 
             <button
               onClick={() => setShowLivePreviewModal(false)}
-              className="p-1 rounded-full hover:bg-white/10 text-white"
+              className="p-1 rounded-full hover:bg-white/10 text-white cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          {/* Khung iframe/preview */}
+          {/* Khung preview */}
           <div className="flex-1 bg-stone-300 rounded-b-xl overflow-hidden flex items-center justify-center p-2">
             <div
-              className={`bg-[#F7F3E8] h-full overflow-y-auto transition-all duration-300 shadow-2xl rounded-lg ${
+              className={`h-full overflow-y-auto transition-all duration-300 shadow-2xl rounded-lg ${
                 previewDevice === "desktop" ? "w-full max-w-6xl" : "w-[390px] border-[10px] border-stone-800 rounded-[36px]"
               }`}
+              style={{ backgroundColor: isHomePreview ? (siteData.pageBgColor || "#F7F3E8") : (previewTabTypo.pageBgColor || "#FAF7EE") }}
             >
-              {/* Giả lập Header */}
-              <div className="bg-[#8B1A1A] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-20">
+              {/* Header + Thanh chuyển Tab ngay trong Live Preview */}
+              <div className="bg-[#8B1A1A] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-20 shadow">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 bg-white p-0.5 rounded overflow-hidden flex items-center justify-center">
+                  <div className="w-7 h-7 bg-white p-0.5 rounded overflow-hidden flex items-center justify-center shrink-0">
                     <DaiVietLogo className="w-full h-full" customSrc={siteData.logoUrl} />
                   </div>
-                  <span className="font-serif font-bold text-sm tracking-wide">{siteData.projectTitle}</span>
+                  <span className="font-serif font-bold text-sm tracking-wide truncate">{siteData.projectTitle}</span>
                 </div>
-              </div>
 
-              {/* Banner */}
-              {siteData.showHeroBanner !== false && (
-                <div className="w-full bg-stone-200">
-                  <img
-                    src={siteData.heroBannerUrl}
-                    alt="Banner"
-                    className="w-full h-auto max-h-56 object-cover"
-                  />
-                </div>
-              )}
-
-              {/* Intro & Logo */}
-              <div className="p-6 max-w-4xl mx-auto text-center space-y-4">
-                <div className="w-32 h-32 mx-auto bg-white p-2 shadow-md rounded-xl flex items-center justify-center overflow-hidden">
-                  <DaiVietLogo className="w-full h-full" customSrc={siteData.logoUrl} />
-                </div>
-                <div className="border-t-2 border-b-2 border-black py-2">
-                  <h2 className="font-montserrat font-black text-lg text-[#8B1A1A] uppercase">
-                    {siteData.mainHeading}
-                  </h2>
-                </div>
-                <p className={`text-sm text-[#0F2942] leading-relaxed text-justify ${siteData.descFont === "lobster" ? "font-lobster text-lg" : "font-sans"}`}>
-                  {siteData.welcomeDescription}
-                </p>
-              </div>
-
-              {/* Danh sách 3 Cuộc cải cách */}
-              <div className="p-6 max-w-5xl mx-auto">
-                <h3 className="font-montserrat font-black text-center text-sm text-[#8B1A1A] uppercase mb-4">
-                  Chuyên Đề Cải Cách Lịch Sử
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {siteData.reformsList.map((r) => (
-                    <div key={r.id} className="bg-white rounded-lg shadow border border-stone-200 overflow-hidden">
-                      <div className="h-28 overflow-hidden bg-stone-700">
-                        <img src={r.imageUrl} alt={r.title} className="w-full h-full object-cover" />
-                      </div>
-                      <div className="p-3 text-center">
-                        <h4 className="font-montserrat font-bold text-sm text-[#8B1A1A] uppercase">{r.title}</h4>
-                        <p className="text-xs text-gray-600 line-clamp-2 mt-1">{r.summary}</p>
-                      </div>
-                    </div>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {previewMainTabs.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setPreviewTabId(t.id)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                        currentPreviewTab.id === t.id
+                          ? "bg-amber-400 text-[#0F2942]"
+                          : "bg-white/10 hover:bg-white/20 text-white"
+                      }`}
+                    >
+                      {t.title}
+                    </button>
                   ))}
                 </div>
               </div>
 
-              {/* Các khối mở rộng */}
-              {siteData.customBlocks && (
-                <div className="p-6 max-w-4xl mx-auto space-y-4">
-                  {siteData.customBlocks.filter((b) => b.visible !== false).map((b) => (
-                    <div key={b.id} className="p-4 rounded-xl bg-white border border-stone-200 shadow-sm text-xs">
-                      {b.type === "notice" && (
-                        <div className="bg-amber-50 border-l-4 border-amber-600 p-3 rounded">
-                          <strong className="text-amber-900 block font-bold">{b.title}</strong>
-                          <p className="text-amber-800 mt-1">{b.content}</p>
-                        </div>
-                      )}
-                      {b.type === "quote" && (
-                        <div className="text-center italic font-serif py-2">
-                          <p className="text-base text-[#0F2942]">"{b.quote}"</p>
-                          <span className="text-xs text-gray-500 font-sans block mt-1">— {b.author}</span>
-                        </div>
-                      )}
-                      {b.type === "video" && (
-                        <div>
-                          <strong className="text-[#0F2942] block font-bold mb-1">{b.title}</strong>
-                          <p className="text-gray-500 mb-2">{b.description}</p>
-                          <div className="aspect-video bg-black/10 rounded flex items-center justify-center text-gray-400">
-                            🎬 [Khung Video YouTube: {b.videoUrl}]
+              {isHomePreview ? (
+                <>
+                  {/* Banner */}
+                  {siteData.showHeroBanner !== false && (
+                    <div className="w-full bg-stone-200">
+                      <img src={siteData.heroBannerUrl} alt="Banner" className="w-full h-auto max-h-56 object-cover" />
+                    </div>
+                  )}
+
+                  {/* Intro & Logo */}
+                  <div className="p-6 max-w-4xl mx-auto text-center space-y-4">
+                    <div className="w-32 h-32 mx-auto bg-white p-2 shadow-md rounded-xl flex items-center justify-center overflow-hidden">
+                      <DaiVietLogo className="w-full h-full" customSrc={siteData.logoUrl} />
+                    </div>
+                    <div className="border-t-2 border-b-2 border-black py-2">
+                      <h2
+                        className="font-bold uppercase"
+                        style={{
+                          fontFamily: getFontFamilyCss(siteData.headingFont),
+                          fontSize: siteData.headingSize || "24px",
+                          color: siteData.headingColor || "#8B1A1A"
+                        }}
+                      >
+                        {siteData.mainHeading}
+                      </h2>
+                    </div>
+                    <FormattedText
+                      as="div"
+                      text={siteData.welcomeDescription}
+                      className="leading-relaxed text-justify whitespace-pre-line"
+                      style={{
+                        fontFamily: getFontFamilyCss(siteData.descFont),
+                        fontSize: siteData.descSize || "16px",
+                        color: siteData.descColor || "#0F2942"
+                      }}
+                    />
+                  </div>
+
+                  {/* Danh sách Cuộc cải cách */}
+                  <div className="p-6 max-w-5xl mx-auto">
+                    <h3 className="font-montserrat font-black text-center text-sm text-[#8B1A1A] uppercase mb-4">
+                      Chuyên Đề Cải Cách Lịch Sử
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {siteData.reformsList.map((r) => (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => {
+                            const targetTab = previewMainTabs.find((t) => (t.reformId || t.id) === r.id);
+                            if (targetTab) setPreviewTabId(targetTab.id);
+                          }}
+                          className="bg-white rounded-lg shadow border border-stone-200 overflow-hidden text-left hover:border-amber-400 transition cursor-pointer"
+                        >
+                          <div className="h-28 overflow-hidden bg-stone-700">
+                            <img src={r.imageUrl} alt={r.title} className="w-full h-full object-cover" />
+                          </div>
+                          <div className="p-3 text-center">
+                            <h4 className="font-montserrat font-bold text-sm text-[#8B1A1A] uppercase">{r.title}</h4>
+                            <p className="text-xs text-gray-600 line-clamp-2 mt-1">{r.summary}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              ) : previewReform ? (
+                <div className="p-5 sm:p-8 max-w-5xl mx-auto space-y-8">
+                  {previewSections.map((sec) => {
+                    if (sec.id === "overview") {
+                      return (
+                        <div key="overview" className="bg-white/95 rounded-2xl p-5 sm:p-6 shadow border border-stone-200 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+                          <div className="md:col-span-5">
+                            <img
+                              src={getSafeMediaUrl(previewReform.imageUrl)}
+                              alt={previewReform.title}
+                              className="w-full h-56 object-cover rounded-xl border border-stone-300 shadow"
+                              style={{ objectPosition: previewReform.objectPosition || "50% 50%" }}
+                            />
+                          </div>
+                          <div className="md:col-span-7 space-y-2.5">
+                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">
+                              {previewReform.period}
+                            </span>
+                            <h1
+                              className="font-bold uppercase"
+                              style={{
+                                fontFamily: getFontFamilyCss(previewTabTypo.headingFont),
+                                fontSize: previewTabTypo.headingSize || "28px",
+                                color: previewTabTypo.headingColor || "#8B1A1A"
+                              }}
+                            >
+                              {previewReform.title}
+                            </h1>
+                            <FormattedText
+                              as="div"
+                              text={previewReform.summary}
+                              className="leading-relaxed whitespace-pre-line text-justify"
+                              style={{
+                                fontFamily: getFontFamilyCss(previewTabTypo.descFont),
+                                fontSize: previewTabTypo.descSize || "16px",
+                                color: previewTabTypo.descColor || "#1E293B"
+                              }}
+                            />
                           </div>
                         </div>
-                      )}
-                    </div>
-                  ))}
+                      );
+                    }
+
+                    const fallbackIdx = { context: 0, content: 1, significance: 2, resources: 3 }[sec.id];
+                    const secObj = (previewReform.sections || []).find((s) => s && s.id === sec.id) || previewReform.sections?.[fallbackIdx];
+                    if (!secObj) return null;
+                    const secBlocks = Array.isArray(secObj.blocks) ? secObj.blocks : [];
+
+                    return (
+                      <div key={sec.id} className="bg-white/95 rounded-2xl p-5 sm:p-6 shadow border border-stone-200 space-y-4">
+                        <h2
+                          className="font-bold uppercase text-lg border-b border-stone-200 pb-2"
+                          style={{
+                            fontFamily: getFontFamilyCss(previewTabTypo.headingFont),
+                            color: previewTabTypo.headingColor || "#8B1A1A"
+                          }}
+                        >
+                          {secObj.title || sec.label}
+                        </h2>
+                        {secBlocks.length > 0 ? (
+                          <div className="space-y-4">
+                            {secBlocks.map((blk, bIdx) => renderPreviewBlock(blk, bIdx))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-stone-700 leading-relaxed">{secObj.content}</p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
+              ) : null}
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ================= MODAL TẠO TAB CẤP 1 MỚI (MAIN TAB BUILDER) ================= */}
       {showAddMainTabModal && (

@@ -571,15 +571,103 @@ export const getEmbedYoutubeUrl = (url) => {
   return trimmed;
 };
 
+export const extractIframeSrc = (input) => {
+  if (!input || typeof input !== "string") return "";
+  const trimmed = input.trim();
+  if (/<iframe/i.test(trimmed)) {
+    const srcMatch = trimmed.match(/src\s*=\s*["']([^"']+)["']/i);
+    if (srcMatch && srcMatch[1]) {
+      return srcMatch[1].trim();
+    }
+  }
+  return trimmed;
+};
+
+export const getEmbedPlatformInfo = (rawInput) => {
+  const url = extractIframeSrc(rawInput).toLowerCase();
+  if (!url) return { id: "none", label: "Liên kết", badgeClass: "bg-stone-100 text-stone-700" };
+  if (url.includes("liveworksheets.com")) {
+    const isDirectPage = /liveworksheets\.com\/(w|worksheets)\//i.test(url) && !url.includes("/embed");
+    return {
+      id: "liveworksheets",
+      label: "Liveworksheets",
+      badgeClass: "bg-sky-100 text-sky-900 border-sky-200",
+      tip: isDirectPage
+        ? "Mẹo Liveworksheets: Nếu khung không hiện, hãy copy mã nhúng (Embed HTML) hoặc link dạng liveworksheets.com/c?... từ nút Share/Embed trên Liveworksheets."
+        : "Đã nhận diện liên kết nhúng Liveworksheets."
+    };
+  }
+  if (url.includes("docs.google.com/forms")) {
+    return { id: "google-form", label: "Google Forms", badgeClass: "bg-purple-100 text-purple-900 border-purple-200" };
+  }
+  if (url.includes("docs.google.com") || url.includes("drive.google.com")) {
+    return { id: "google-docs", label: "Google Docs/Drive", badgeClass: "bg-blue-100 text-blue-900 border-blue-200" };
+  }
+  if (url.includes("wordwall.net")) {
+    return { id: "wordwall", label: "Wordwall", badgeClass: "bg-indigo-100 text-indigo-900 border-indigo-200" };
+  }
+  if (url.includes("padlet.com")) {
+    return { id: "padlet", label: "Padlet", badgeClass: "bg-rose-100 text-rose-900 border-rose-200" };
+  }
+  if (url.includes("quizizz.com") || url.includes("wayground.com")) {
+    return { id: "quizizz", label: "Quizizz", badgeClass: "bg-fuchsia-100 text-fuchsia-900 border-fuchsia-200" };
+  }
+  if (url.includes("canva.com")) {
+    return { id: "canva", label: "Canva", badgeClass: "bg-cyan-100 text-cyan-900 border-cyan-200" };
+  }
+  if (url.includes("genial.ly") || url.includes("genially.com")) {
+    return { id: "genially", label: "Genially", badgeClass: "bg-amber-100 text-amber-900 border-amber-200" };
+  }
+  if (url.includes("azota.vn")) {
+    return { id: "azota", label: "Azota", badgeClass: "bg-emerald-100 text-emerald-900 border-emerald-200" };
+  }
+  return { id: "external", label: "Học liệu số", badgeClass: "bg-stone-100 text-stone-800 border-stone-200" };
+};
+
 export const getEmbedUrl = (url) => {
   if (!url || typeof url !== "string") return "";
-  const trimmed = url.trim();
+  let trimmed = extractIframeSrc(url);
+  if (!trimmed) return "";
+
+  // Liveworksheets: giữ nguyên link /c?... hoặc /embed/..., chuẩn hóa https
+  if (trimmed.includes("liveworksheets.com")) {
+    trimmed = trimmed.replace(/^http:\/\//i, "https://");
+    return trimmed;
+  }
+
+  // Wordwall: chuyển /resource/<id> -> /embed/<id>
+  const wordwallMatch = trimmed.match(/wordwall\.net\/(?:[a-z-]+\/)?resource\/(\d+)/i);
+  if (wordwallMatch && wordwallMatch[1]) {
+    return `https://wordwall.net/embed/${wordwallMatch[1]}`;
+  }
+
+  // Canva: thêm ?embed nếu là link /view
+  if (trimmed.includes("canva.com/design/") && trimmed.includes("/view") && !trimmed.includes("embed")) {
+    const sep = trimmed.includes("?") ? "&" : "?";
+    return `${trimmed}${sep}embed`;
+  }
+
   // Google Form: Ensure embedded=true is appended
   if (trimmed.includes("docs.google.com/forms")) {
     if (trimmed.includes("embedded=true")) return trimmed;
     const separator = trimmed.includes("?") ? "&" : "?";
     return `${trimmed}${separator}embedded=true`;
   }
+
+  // Google Slides / Docs / Sheets
+  if (trimmed.includes("docs.google.com/presentation/")) {
+    return trimmed.replace(/\/(edit|view).*$/i, "/embed?start=false&loop=false&delayms=3000");
+  }
+  if (trimmed.includes("docs.google.com/document/") || trimmed.includes("docs.google.com/spreadsheets/")) {
+    return trimmed.replace(/\/edit.*$/i, "/preview");
+  }
+
+  // Google Drive file preview
+  const driveMatch = trimmed.match(/drive\.google\.com\/file\/d\/([^/]+)/i);
+  if (driveMatch && driveMatch[1]) {
+    return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+  }
+
   // YouTube video
   if (trimmed.includes("youtube.com") || trimmed.includes("youtu.be")) {
     return getEmbedYoutubeUrl(trimmed);

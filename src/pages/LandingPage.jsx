@@ -9,7 +9,7 @@ import UserAvatarMenu from "../components/common/UserAvatarMenu";
 import ComponentEditorModal from "../components/common/ComponentEditorModal";
 import GoogleSitesLiveToolbar from "../components/common/GoogleSitesLiveToolbar";
 import { FormattedText } from "../utils/richTextUtils";
-import { DEFAULT_TABS_CONFIG, DEFAULT_MAIN_TABS, getEmbedYoutubeUrl, getEmbedUrl } from "../data/lessonsData";
+import { DEFAULT_TABS_CONFIG, DEFAULT_MAIN_TABS, getEmbedYoutubeUrl, getEmbedUrl, getEmbedPlatformInfo, extractIframeSrc } from "../data/lessonsData";
 import {
   Lock,
   Unlock,
@@ -1973,37 +1973,46 @@ export default function LandingPage() {
 
           if (block.type === "embed") {
             const embedSrc = getEmbedUrl(block.url);
+            const rawOpenUrl = extractIframeSrc(block.url);
+            const platformInfo = getEmbedPlatformInfo(block.url);
             const frameHeight = block.height || 600;
             return (
               <div key={block.id || bIdx} className="my-6 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-200 pb-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-sm shadow-sm">
-                      📋
+                    <span className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shadow-sm shrink-0">
+                      <FileText className="w-4 h-4" />
                     </span>
                     <div>
-                      <h4
-                        className="font-bold text-base sm:text-lg uppercase"
-                        style={{
-                          fontFamily: getFontFamilyCss(tabTypo?.headingFont),
-                          color: tabTypo?.headingColor || "#8B1A1A"
-                        }}
-                      >
-                        {block.title || "Khảo Sát / Tư Liệu Trực Tuyến"}
-                      </h4>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4
+                          className="font-bold text-base sm:text-lg uppercase"
+                          style={{
+                            fontFamily: getFontFamilyCss(tabTypo?.headingFont),
+                            color: tabTypo?.headingColor || "#8B1A1A"
+                          }}
+                        >
+                          {block.title || "Khảo Sát / Tư Liệu Trực Tuyến"}
+                        </h4>
+                        {block.url && (
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${platformInfo.badgeClass}`}>
+                            {platformInfo.label}
+                          </span>
+                        )}
+                      </div>
                       {block.description && (
                         <p className="text-xs text-stone-600 mt-0.5">{block.description}</p>
                       )}
                     </div>
                   </div>
 
-                  {block.url && (
+                  {rawOpenUrl && (
                     <a
-                      href={block.url}
+                      href={rawOpenUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-1.5 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto transition shadow-sm"
-                      title="Mở biểu mẫu trong tab mới nếu cần"
+                      className="px-3 py-1.5 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto transition-colors shadow-xs shrink-0"
+                      title="Mở bài tập / biểu mẫu trong tab mới"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       <span>Mở Tab Mới</span>
@@ -2020,17 +2029,32 @@ export default function LandingPage() {
                       src={embedSrc}
                       title={block.title || "Biểu mẫu khảo sát trực tuyến"}
                       className="w-full h-full border-0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+                      referrerPolicy="no-referrer-when-downgrade"
+                      allow="fullscreen; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals allow-downloads"
                     />
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center p-6 text-stone-400 text-center space-y-2">
-                      <span className="text-3xl">📋</span>
+                      <FileText className="w-8 h-8 text-stone-300" />
                       <p className="text-xs font-bold text-stone-600">Chưa thiết lập đường dẫn liên kết nhúng</p>
-                      <p className="text-xs text-stone-400">Giáo viên có thể dán đường link Google Forms hoặc Padlet trong CMS.</p>
+                      <p className="text-xs text-stone-400">Giáo viên có thể dán link Google Forms, Liveworksheets, Wordwall, Padlet trong CMS.</p>
                     </div>
                   )}
                 </div>
+                {rawOpenUrl && (
+                  <p className="text-[11px] text-stone-500 text-right">
+                    Nếu nội dung không hiển thị trong khung do chính sách bảo mật của trang nguồn, bấm{" "}
+                    <a
+                      href={rawOpenUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-purple-700 hover:underline"
+                    >
+                      Mở Tab Mới
+                    </a>{" "}
+                    để làm bài trực tiếp.
+                  </p>
+                )}
               </div>
             );
           }
