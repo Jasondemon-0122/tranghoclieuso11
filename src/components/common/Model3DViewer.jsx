@@ -24,6 +24,7 @@ import { MODEL_SIZE_PRESETS, getSafeGlbUrl } from "../../utils/glbUtils";
 function SingleModelViewport({
   model,
   heightClass = "h-[360px] sm:h-[420px]",
+  heightPx = 380,
   autoRotate = true,
   viewerRefExternal = null,
   onCameraChange = null,
@@ -86,7 +87,10 @@ function SingleModelViewport({
   }
 
   return (
-    <div className={`relative w-full ${heightClass} rounded-2xl overflow-hidden bg-gradient-to-b from-slate-900 via-[#0F2942] to-slate-950 border border-stone-300 shadow-lg group`}>
+    <div
+      className={`relative w-full ${heightClass} rounded-2xl overflow-hidden bg-gradient-to-b from-slate-900 via-[#0F2942] to-slate-950 border border-stone-300 shadow-lg group`}
+      style={{ minHeight: `${heightPx}px` }}
+    >
       <model-viewer
         key={safeSrc}
         ref={viewerRef}
@@ -105,7 +109,7 @@ function SingleModelViewport({
         scale={scaleStr}
         loading="eager"
         onError={() => setLoadError(true)}
-        style={{ width: "100%", height: "100%", display: "block", backgroundColor: "transparent" }}
+        style={{ width: "100%", height: "100%", minHeight: `${heightPx}px`, display: "block", backgroundColor: "transparent" }}
       >
         <div slot="poster" className="w-full h-full flex flex-col items-center justify-center text-amber-200/90 gap-2">
           <Box className="w-9 h-9 animate-pulse text-amber-300" />
@@ -317,6 +321,7 @@ export default function Model3DViewer({
             <SingleModelViewport
               model={activeModel}
               heightClass={isPreview ? "h-[280px] sm:h-[320px]" : sizeMeta.heightClass}
+              heightPx={isPreview ? 300 : sizeMeta.heightPx}
               autoRotate={autoRotate}
             />
 
@@ -400,6 +405,7 @@ export default function Model3DViewer({
                 <SingleModelViewport
                   model={selectedModel}
                   heightClass="h-[280px] sm:h-[340px]"
+                  heightPx={310}
                   autoRotate={autoRotate}
                   viewerRefExternal={slot.ref}
                   onCameraChange={slot.onCam}

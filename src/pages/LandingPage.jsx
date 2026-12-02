@@ -37,7 +37,9 @@ import {
   Crown,
   Scroll,
   Landmark,
-  Box
+  Box,
+  BookOpen,
+  MessageSquare
 } from "lucide-react";
 import Model3DViewer from "../components/common/Model3DViewer";
 import { getFontFamilyCss } from "../data/fontsData";
@@ -198,7 +200,7 @@ function StudyBlockTracker({
       <div
         ref={blockRef}
         id={`study-block-${block.id || bIdx}`}
-        className="relative rounded-3xl border-2 border-stone-200/90 bg-white/95 p-5 sm:p-7 shadow-md my-6 space-y-4 transition-all"
+        className="relative rounded-2xl border border-stone-200/95 border-l-4 border-l-[#8B1A1A] bg-white p-5 sm:p-7 shadow-md my-6 space-y-4 transition-all"
       >
         {/* Banner trạng thái khối học */}
         {isCompleted ? (
@@ -308,11 +310,12 @@ function StudyBlockTracker({
     <div
       ref={blockRef}
       id={`study-block-${block.id || bIdx}`}
-      className="relative rounded-3xl border border-stone-200/80 bg-white/70 p-5 sm:p-7 shadow-xs my-6 space-y-3"
+      className="relative rounded-2xl border border-stone-200/95 border-l-4 border-l-sky-500/80 bg-white p-5 sm:p-7 shadow-sm my-6 space-y-4"
     >
-      <div className="flex items-center gap-1.5 text-[11px] font-medium text-stone-500">
-        <span className="px-2.5 py-0.5 rounded-full bg-stone-100 border border-stone-200 text-stone-600">
-          📖 Nội dung tự chọn / Đọc thêm
+      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-stone-100">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200/80 text-sky-900 text-[11px] font-semibold">
+          <BookOpen className="w-3.5 h-3.5 text-sky-700" />
+          <span>Nội dung tự chọn / Đọc thêm</span>
         </span>
       </div>
       {children}
@@ -2550,28 +2553,34 @@ export default function LandingPage() {
                   return (
                     <div
                       key={sec.id}
-                      className="bg-white/95 backdrop-blur-sm rounded-3xl p-6 sm:p-8 shadow-lg border border-stone-200 space-y-6"
+                      className="bg-stone-50/70 backdrop-blur-sm rounded-3xl p-6 sm:p-8 shadow-lg border border-stone-200/90 space-y-6 overflow-hidden"
                     >
-                      <div className="flex items-center gap-3 border-b border-stone-200 pb-3">
-                        <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-900 flex items-center justify-center font-bold">
-                          ⏳
-                        </div>
-                        <div>
-                          <h2
-                            className="font-bold uppercase text-lg sm:text-xl"
-                            style={{
-                              fontFamily: getFontFamilyCss(tabTypo.headingFont),
-                              color: tabTypo.headingColor || "#8B1A1A"
-                            }}
-                          >
-                            {contextTitle}
-                          </h2>
-                          <span className="text-xs text-gray-500">Hoàn cảnh lịch sử và yêu cầu canh tân đất nước</span>
+                      <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-amber-50/90 via-white to-white px-6 py-4 -mx-6 -mt-6 sm:-mx-8 sm:-mt-8 border-b border-stone-200">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0">
+                            <Clock className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full mb-0.5">
+                              Phần 1 · Bối cảnh
+                            </span>
+                            <h2
+                              className="font-bold uppercase text-lg sm:text-xl"
+                              style={{
+                                fontFamily: getFontFamilyCss(secObj.titleFont || tabTypo.headingFont),
+                                ...(secObj.titleSize ? { fontSize: secObj.titleSize } : {}),
+                                color: secObj.titleColor || tabTypo.headingColor || "#8B1A1A"
+                              }}
+                            >
+                              {contextTitle}
+                            </h2>
+                            <span className="text-xs text-stone-500">Hoàn cảnh lịch sử và yêu cầu canh tân đất nước</span>
+                          </div>
                         </div>
                       </div>
 
                       {hasBlocks ? (
-                        <div className="space-y-4">
+                        <div className="space-y-6">
                           {secObj.blocks.map((blk, bIdx) => renderDynamicBlock(blk, bIdx, tabTypo, secObj))}
                         </div>
                       ) : (
@@ -2596,28 +2605,34 @@ export default function LandingPage() {
                   return (
                     <div
                       key={sec.id}
-                      className="bg-white/95 backdrop-blur-sm rounded-3xl p-6 sm:p-8 shadow-lg border border-stone-200 space-y-6"
+                      className="bg-stone-50/70 backdrop-blur-sm rounded-3xl p-6 sm:p-8 shadow-lg border border-stone-200/90 space-y-6 overflow-hidden"
                     >
-                      <div className="flex items-center gap-3 border-b border-stone-200 pb-3">
-                        <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-900 flex items-center justify-center font-bold">
-                          📜
-                        </div>
-                        <div>
-                          <h2
-                            className="font-bold uppercase text-lg sm:text-xl"
-                            style={{
-                              fontFamily: getFontFamilyCss(tabTypo.headingFont),
-                              color: tabTypo.headingColor || "#8B1A1A"
-                            }}
-                          >
-                            {contentTitle}
-                          </h2>
-                          <span className="text-xs text-gray-500">Các chính sách và giải pháp canh tân trọng tâm</span>
+                      <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-red-50/70 via-white to-white px-6 py-4 -mx-6 -mt-6 sm:-mx-8 sm:-mt-8 border-b border-stone-200">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-red-100 border border-red-200 text-[#8B1A1A] flex items-center justify-center shrink-0">
+                            <Scroll className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-[#8B1A1A] bg-red-100/80 px-2 py-0.5 rounded-full mb-0.5">
+                              Phần 2 · Trọng tâm
+                            </span>
+                            <h2
+                              className="font-bold uppercase text-lg sm:text-xl"
+                              style={{
+                                fontFamily: getFontFamilyCss(secObj.titleFont || tabTypo.headingFont),
+                                ...(secObj.titleSize ? { fontSize: secObj.titleSize } : {}),
+                                color: secObj.titleColor || tabTypo.headingColor || "#8B1A1A"
+                              }}
+                            >
+                              {contentTitle}
+                            </h2>
+                            <span className="text-xs text-stone-500">Các chính sách và giải pháp canh tân trọng tâm</span>
+                          </div>
                         </div>
                       </div>
 
                       {hasBlocks ? (
-                        <div className="space-y-4">
+                        <div className="space-y-6">
                           {secObj.blocks.map((blk, bIdx) => renderDynamicBlock(blk, bIdx, tabTypo, secObj))}
                         </div>
                       ) : (
@@ -2656,28 +2671,34 @@ export default function LandingPage() {
                   return (
                     <div
                       key={sec.id}
-                      className="bg-white/95 backdrop-blur-sm rounded-3xl p-6 sm:p-8 shadow-lg border border-stone-200 space-y-6"
+                      className="bg-stone-50/70 backdrop-blur-sm rounded-3xl p-6 sm:p-8 shadow-lg border border-stone-200/90 space-y-6 overflow-hidden"
                     >
-                      <div className="flex items-center gap-3 border-b border-stone-200 pb-3">
-                        <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-900 flex items-center justify-center font-bold">
-                          🌟
-                        </div>
-                        <div>
-                          <h2
-                            className="font-bold uppercase text-lg sm:text-xl"
-                            style={{
-                              fontFamily: getFontFamilyCss(tabTypo.headingFont),
-                              color: tabTypo.headingColor || "#8B1A1A"
-                            }}
-                          >
-                            {sigTitle}
-                          </h2>
-                          <span className="text-xs text-gray-500">Giá trị lịch sử và bài học kinh nghiệm sâu sắc</span>
+                      <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-purple-50/80 via-white to-white px-6 py-4 -mx-6 -mt-6 sm:-mx-8 sm:-mt-8 border-b border-stone-200">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-purple-100 border border-purple-200 text-purple-800 flex items-center justify-center shrink-0">
+                            <Sparkles className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-purple-800 bg-purple-100/80 px-2 py-0.5 rounded-full mb-0.5">
+                              Phần 3 · Tổng kết
+                            </span>
+                            <h2
+                              className="font-bold uppercase text-lg sm:text-xl"
+                              style={{
+                                fontFamily: getFontFamilyCss(secObj.titleFont || tabTypo.headingFont),
+                                ...(secObj.titleSize ? { fontSize: secObj.titleSize } : {}),
+                                color: secObj.titleColor || tabTypo.headingColor || "#8B1A1A"
+                              }}
+                            >
+                              {sigTitle}
+                            </h2>
+                            <span className="text-xs text-stone-500">Giá trị lịch sử và bài học kinh nghiệm sâu sắc</span>
+                          </div>
                         </div>
                       </div>
 
                       {hasBlocks ? (
-                        <div className="space-y-4">
+                        <div className="space-y-6">
                           {secObj.blocks.map((blk, bIdx) => renderDynamicBlock(blk, bIdx, tabTypo, secObj))}
                         </div>
                       ) : (
@@ -2702,32 +2723,38 @@ export default function LandingPage() {
                   return (
                     <div
                       key={sec.id}
-                      className="bg-white/95 backdrop-blur-sm rounded-3xl p-6 sm:p-8 shadow-xl border border-stone-200 space-y-8"
+                      className="bg-stone-50/70 backdrop-blur-sm rounded-3xl p-6 sm:p-8 shadow-xl border border-stone-200/90 space-y-8 overflow-hidden"
                     >
                       {/* Tiêu đề mục tài liệu & khảo sát */}
-                      <div className="flex items-center gap-3 border-b border-stone-200 pb-3">
-                        <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-900 flex items-center justify-center font-bold">
-                          💬
-                        </div>
-                        <div>
-                          <h2
-                            className="font-bold uppercase text-lg sm:text-xl"
-                            style={{
-                              fontFamily: getFontFamilyCss(tabTypo.headingFont),
-                              color: tabTypo.headingColor || "#8B1A1A"
-                            }}
-                          >
-                            {resTitle}
-                          </h2>
-                          <span className="text-xs text-gray-500">
-                            Khám phá tư liệu số hóa và gửi phản hồi đánh giá mức độ hiểu bài
-                          </span>
+                      <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-emerald-50/80 via-white to-white px-6 py-4 -mx-6 -mt-6 sm:-mx-8 sm:-mt-8 border-b border-stone-200">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0">
+                            <MessageSquare className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-full mb-0.5">
+                              Phần 4 · Thực hành & Tương tác
+                            </span>
+                            <h2
+                              className="font-bold uppercase text-lg sm:text-xl"
+                              style={{
+                                fontFamily: getFontFamilyCss(secObj.titleFont || tabTypo.headingFont),
+                                ...(secObj.titleSize ? { fontSize: secObj.titleSize } : {}),
+                                color: secObj.titleColor || tabTypo.headingColor || "#8B1A1A"
+                              }}
+                            >
+                              {resTitle}
+                            </h2>
+                            <span className="text-xs text-stone-500">
+                              Khám phá tư liệu số hóa và gửi phản hồi đánh giá mức độ hiểu bài
+                            </span>
+                          </div>
                         </div>
                       </div>
 
                       {/* Các khối tư liệu bổ sung do giáo viên tự thiết kế (Google Sites) */}
                       {hasBlocks && (
-                        <div className="space-y-4">
+                        <div className="space-y-6">
                           {secObj.blocks.map((blk, bIdx) => renderDynamicBlock(blk, bIdx, tabTypo, secObj))}
                         </div>
                       )}

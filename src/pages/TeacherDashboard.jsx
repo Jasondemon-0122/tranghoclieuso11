@@ -4003,31 +4003,37 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                     </UiTooltip>
                                   )}
 
-                                  <UiTooltip content="Mẹo chỉnh chữ: Bôi đen đoạn chữ bất kỳ trong các khối bên dưới để tự động hiện thanh đổi Font, Cỡ chữ hoặc Màu sắc">
+                                  <UiTooltip content="Mẹo chỉnh chữ: Bôi đen đoạn chữ bất kỳ trong các ô tiêu đề hoặc khối bên dưới để tự động hiện thanh đổi Font, Cỡ chữ hoặc Màu sắc">
                                     <span tabIndex={0} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-100 hover:bg-amber-50 text-[11px] font-semibold text-stone-600 hover:text-[#8B1A1A] cursor-help transition-colors">
                                       <MousePointerClick className="w-3 h-3" />
-                                      <span className="hidden sm:inline">Bôi đen + chuột phải sửa Font/Màu</span>
+                                      <span className="hidden sm:inline">Bôi đen chữ để sửa Font/Màu</span>
                                     </span>
                                   </UiTooltip>
                                 </div>
 
                                 <div className="flex items-center gap-2 flex-1 lg:max-w-md bg-amber-50/60 border border-amber-200/90 rounded-xl px-2.5 py-1.5">
-                                  <UiTooltip content="Sửa tên tiêu đề phân mục hiển thị cho học sinh">
+                                  <UiTooltip content="Sửa tên tiêu đề phân mục & bấm bảng màu (hoặc bôi đen) để đổi Font, Cỡ, Màu">
                                     <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#8B1A1A] shrink-0 cursor-help">
                                       <Edit3 className="w-3.5 h-3.5" />
                                       <span className="hidden sm:inline">Tên mục:</span>
                                     </span>
                                   </UiTooltip>
-                                  <input
-                                    type="text"
-                                    value={sec.title || defaultTitle}
-                                    onChange={(e) => {
-                                      updateReformSection(currentReform.id, secIdx, { title: e.target.value });
-                                    }}
-                                    placeholder="Nhập tiêu đề phân mục..."
-                                    aria-label="Tiêu đề phân mục hiển thị trên website"
-                                    className="w-full px-2.5 py-1 rounded-lg border border-stone-300 font-bold text-xs sm:text-sm focus:outline-none focus:border-[#8B1A1A] bg-white transition-colors"
-                                  />
+                                  <div className="flex-1 min-w-0">
+                                    <ContextEditableInput
+                                      value={sec.title || defaultTitle}
+                                      onChange={(e) => {
+                                        updateReformSection(currentReform.id, secIdx, { title: e.target.value });
+                                      }}
+                                      placeholder="Nhập tiêu đề phân mục..."
+                                      className="w-full px-2.5 py-1 rounded-lg border border-stone-300 font-bold text-xs sm:text-sm focus:outline-none focus:border-[#8B1A1A] bg-white transition-colors"
+                                      fontValue={sec.titleFont || tabTypography.headingFont}
+                                      sizeValue={sec.titleSize || "22px"}
+                                      colorValue={sec.titleColor || tabTypography.headingColor || "#8B1A1A"}
+                                      onFontChange={(f) => updateReformSection(currentReform.id, secIdx, { titleFont: f })}
+                                      onSizeChange={(sz) => updateReformSection(currentReform.id, secIdx, { titleSize: sz })}
+                                      onColorChange={(c) => updateReformSection(currentReform.id, secIdx, { titleColor: c })}
+                                    />
+                                  </div>
                                   <UiTooltip content={`Phân mục này đang có ${blocks.length} khối học liệu`}>
                                     <span className="px-2 py-1 rounded-lg bg-white border border-amber-200 text-xs font-bold font-mono text-[#0F2942] shrink-0">
                                       {blocks.length}
@@ -9526,10 +9532,11 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                     return (
                       <div key={sec.id} className="bg-white/95 rounded-2xl p-5 sm:p-6 shadow border border-stone-200 space-y-4">
                         <h2
-                          className="font-bold uppercase text-lg border-b border-stone-200 pb-2"
+                          className="font-bold uppercase border-b border-stone-200 pb-2"
                           style={{
-                            fontFamily: getFontFamilyCss(previewTabTypo.headingFont),
-                            color: previewTabTypo.headingColor || "#8B1A1A"
+                            fontFamily: getFontFamilyCss(secObj.titleFont || previewTabTypo.headingFont),
+                            fontSize: secObj.titleSize || "20px",
+                            color: secObj.titleColor || previewTabTypo.headingColor || "#8B1A1A"
                           }}
                         >
                           {secObj.title || sec.label}
