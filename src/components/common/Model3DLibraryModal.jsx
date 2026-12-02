@@ -37,7 +37,8 @@ export default function Model3DLibraryModal({
   isOpen,
   onClose,
   currentUser,
-  onSelectModel
+  onSelectModel,
+  targetLabel = ""
 }) {
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -195,164 +196,163 @@ export default function Model3DLibraryModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black/25 backdrop-blur-[1px] flex justify-end animate-in fade-in" onClick={onClose}>
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-white shadow-2xl border-l border-stone-200 w-full max-w-md h-full flex flex-col overflow-hidden"
-      >
-        {/* Header tinh gọn */}
-        <div className="px-4 py-3 border-b border-stone-200 bg-stone-50/95 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-cyan-100 border border-cyan-200 text-cyan-800 flex items-center justify-center shrink-0">
-              <Box className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <h3 className="font-montserrat font-bold text-sm text-[#0F2942] truncate">
-                  Thư Viện 3D
-                </h3>
-                <UiTooltip
-                  content={
-                    adminMode
-                      ? "Quyền Admin: Xem và quản lý tất cả mô hình 3D trên hệ thống"
-                      : "Quyền Giáo viên: Chỉ xem và quản lý mô hình do bạn tải lên"
-                  }
-                  position="bottom"
-                >
-                  <span
-                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border cursor-help ${
-                      adminMode
-                        ? "bg-amber-100 text-amber-900 border-amber-300"
-                        : "bg-sky-100 text-sky-900 border-sky-200"
-                    }`}
-                  >
-                    {adminMode ? <Shield className="w-2.5 h-2.5" /> : <User className="w-2.5 h-2.5" />}
-                    <span>{adminMode ? "Admin" : "Cá nhân"}</span>
-                  </span>
-                </UiTooltip>
-                <UiTooltip
-                  content={dataSource === "supabase" ? "Đang đồng bộ Supabase Cloud" : "Đang lưu cục bộ trên trình duyệt"}
-                  position="bottom"
-                >
-                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-help">
-                    <Database className="w-3 h-3" />
-                  </span>
-                </UiTooltip>
-              </div>
-            </div>
+    <div className="rounded-2xl border-2 border-cyan-300/90 bg-cyan-50/35 shadow-sm overflow-hidden animate-in fade-in duration-150">
+      {/* Header tinh gọn */}
+      <div className="px-3.5 py-2.5 border-b border-cyan-200/80 bg-white/90 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-cyan-100 border border-cyan-200 text-cyan-800 flex items-center justify-center shrink-0">
+            <Box className="w-3.5 h-3.5" />
           </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <UiTooltip content="Tải file .GLB mới vào thư viện (tự động tối ưu & lọc trùng)" position="bottom" align="right">
-              <label className="px-2.5 py-1.5 rounded-xl bg-[#8B1A1A] hover:bg-red-800 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs transition-colors cursor-pointer">
-                <Upload className="w-3.5 h-3.5" />
-                <span>Thêm .GLB</span>
-                <input
-                  type="file"
-                  accept=".glb,model/gltf-binary"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleUploadNewToLibrary(file);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-            </UiTooltip>
-            <button
-              type="button"
-              onClick={onClose}
-              title="Đóng thư viện"
-              className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-200/70 transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Thanh tìm kiếm & sắp xếp gọn 1 hàng */}
-        <div className="px-4 py-2.5 border-b border-stone-200 bg-slate-50/80 flex items-center gap-1.5">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm mô hình..."
-              className="w-full pl-8 pr-2.5 py-1.5 rounded-xl border border-stone-300 bg-white text-xs focus:outline-none focus:border-[#8B1A1A]"
-            />
-          </div>
-
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            title="Sắp xếp thư viện"
-            className="px-2 py-1.5 rounded-xl border border-stone-300 bg-white text-[11px] font-bold text-[#0F2942] focus:outline-none cursor-pointer max-w-[115px]"
-          >
-            <option value="custom">Tùy chỉnh</option>
-            <option value="newest">Mới nhất</option>
-            <option value="name">Tên A → Z</option>
-            <option value="size">Nhẹ nhất</option>
-          </select>
-
-          <UiTooltip content="Quét & tự động xóa mô hình trùng lặp" position="bottom" align="right">
-            <button
-              type="button"
-              onClick={() => loadLibrary(true)}
-              aria-label="Lọc trùng lặp"
-              className="p-1.5 rounded-xl bg-white hover:bg-amber-50 border border-stone-300 hover:border-amber-400 text-amber-700 transition-colors cursor-pointer shrink-0"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-            </button>
-          </UiTooltip>
-        </div>
-
-        {/* Thông báo trạng thái */}
-        {notice && (
-          <div
-            className={`mx-4 mt-2.5 px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center gap-2 ${
-              notice.type === "error"
-                ? "bg-red-50 border-red-200 text-red-800"
-                : notice.type === "warn"
-                ? "bg-amber-50 border-amber-300 text-amber-900"
-                : "bg-emerald-50 border-emerald-200 text-emerald-800"
-            }`}
-          >
-            {notice.type === "error" || notice.type === "warn" ? (
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+            <h4 className="font-montserrat font-bold text-xs sm:text-sm text-[#0F2942] truncate">
+              Thư Viện Mô Hình 3D
+            </h4>
+            {targetLabel && (
+              <span className="px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-900 text-[10px] font-bold">
+                {targetLabel}
+              </span>
             )}
-            <span>{notice.text}</span>
+            <UiTooltip
+              content={
+                adminMode
+                  ? "Quyền Admin: Xem và quản lý tất cả mô hình 3D trên hệ thống"
+                  : "Quyền Giáo viên: Chỉ xem và quản lý mô hình do bạn tải lên"
+              }
+            >
+              <span
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border cursor-help ${
+                  adminMode
+                    ? "bg-amber-100 text-amber-900 border-amber-300"
+                    : "bg-sky-100 text-sky-900 border-sky-200"
+                }`}
+              >
+                {adminMode ? <Shield className="w-2.5 h-2.5" /> : <User className="w-2.5 h-2.5" />}
+                <span>{adminMode ? "Admin" : "Cá nhân"}</span>
+              </span>
+            </UiTooltip>
+            <UiTooltip
+              content={dataSource === "supabase" ? "Đang đồng bộ Supabase Cloud" : "Đang lưu cục bộ trên trình duyệt"}
+            >
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-help">
+                <Database className="w-3 h-3" />
+              </span>
+            </UiTooltip>
           </div>
-        )}
+        </div>
 
-        {/* Danh sách mô hình gọn nhẹ */}
-        <div className="p-4 overflow-y-auto flex-1 space-y-2">
-          {loading ? (
-            <div className="py-10 text-center text-xs font-bold text-stone-500">
-              Đang tải thư viện 3D...
-            </div>
-          ) : displayedModels.length === 0 ? (
-            <div className="py-8 px-4 text-center bg-stone-50 rounded-2xl border-2 border-dashed border-stone-300 space-y-1.5">
-              <Box className="w-8 h-8 text-stone-400 mx-auto" />
-              <p className="text-xs font-bold text-stone-600">
-                {searchTerm ? "Không tìm thấy mô hình" : "Chưa có mô hình nào"}
-              </p>
-              <p className="text-[11px] text-stone-500">
-                Bấm <strong>Thêm .GLB</strong> ở trên để lưu mô hình dùng chung cho nhiều bài học.
-              </p>
-            </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <UiTooltip content="Tải file .GLB mới vào thư viện (tự động tối ưu & lọc trùng)">
+            <label className="px-2.5 py-1 rounded-lg bg-[#8B1A1A] hover:bg-red-800 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs transition-colors cursor-pointer">
+              <Upload className="w-3 h-3" />
+              <span>Thêm .GLB</span>
+              <input
+                type="file"
+                accept=".glb,model/gltf-binary"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleUploadNewToLibrary(file);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </UiTooltip>
+          <button
+            type="button"
+            onClick={onClose}
+            title="Thu gọn thư viện"
+            className="p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Thanh tìm kiếm & sắp xếp gọn 1 hàng */}
+      <div className="px-3.5 py-2 border-b border-cyan-200/60 bg-slate-50/70 flex flex-wrap items-center gap-1.5">
+        <div className="relative flex-1 min-w-[160px]">
+          <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Tìm mô hình..."
+            className="w-full pl-8 pr-2.5 py-1 rounded-lg border border-stone-300 bg-white text-xs focus:outline-none focus:border-[#8B1A1A]"
+          />
+        </div>
+
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          title="Sắp xếp thư viện"
+          className="px-2 py-1 rounded-lg border border-stone-300 bg-white text-[11px] font-bold text-[#0F2942] focus:outline-none cursor-pointer"
+        >
+          <option value="custom">Tùy chỉnh</option>
+          <option value="newest">Mới nhất</option>
+          <option value="name">Tên A → Z</option>
+          <option value="size">Nhẹ nhất</option>
+        </select>
+
+        <UiTooltip content="Quét & tự động xóa mô hình trùng lặp">
+          <button
+            type="button"
+            onClick={() => loadLibrary(true)}
+            aria-label="Lọc trùng lặp"
+            className="px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-300 hover:border-amber-400 text-amber-700 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+          >
+            <Sparkles className="w-3 h-3" />
+            <span className="hidden sm:inline">Lọc trùng</span>
+          </button>
+        </UiTooltip>
+      </div>
+
+      {/* Thông báo trạng thái */}
+      {notice && (
+        <div
+          className={`mx-3.5 mt-2.5 px-3 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-2 ${
+            notice.type === "error"
+              ? "bg-red-50 border-red-200 text-red-800"
+              : notice.type === "warn"
+              ? "bg-amber-50 border-amber-300 text-amber-900"
+              : "bg-emerald-50 border-emerald-200 text-emerald-800"
+          }`}
+        >
+          {notice.type === "error" || notice.type === "warn" ? (
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
           ) : (
-            displayedModels.map((m, idx) => (
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          )}
+          <span>{notice.text}</span>
+        </div>
+      )}
+
+      {/* Danh sách mô hình dạng lưới 2 cột gọn nhẹ */}
+      <div className="p-3.5 max-h-72 overflow-y-auto">
+        {loading ? (
+          <div className="py-6 text-center text-xs font-bold text-stone-500">
+            Đang tải thư viện 3D...
+          </div>
+        ) : displayedModels.length === 0 ? (
+          <div className="py-5 px-4 text-center bg-white/80 rounded-xl border border-dashed border-stone-300 space-y-1">
+            <Box className="w-6 h-6 text-stone-400 mx-auto" />
+            <p className="text-xs font-bold text-stone-600">
+              {searchTerm ? "Không tìm thấy mô hình phù hợp" : "Thư viện đang trống"}
+            </p>
+            <p className="text-[11px] text-stone-500">
+              Bấm <strong>Thêm .GLB</strong> ở trên hoặc tải file ở dưới để tự động lưu vào thư viện.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {displayedModels.map((m, idx) => (
               <div
                 key={m.id}
                 className="p-2.5 rounded-xl bg-white border border-stone-200 hover:border-cyan-400 shadow-xs space-y-2 transition-colors"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                    <div className="w-8 h-8 rounded-lg bg-cyan-50 border border-cyan-200 text-cyan-700 flex items-center justify-center shrink-0 mt-0.5">
-                      <Box className="w-4 h-4" />
+                  <div className="flex items-start gap-2 min-w-0 flex-1">
+                    <div className="w-7 h-7 rounded-lg bg-cyan-50 border border-cyan-200 text-cyan-700 flex items-center justify-center shrink-0 mt-0.5">
+                      <Box className="w-3.5 h-3.5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       {editingId === m.id ? (
@@ -403,7 +403,7 @@ export default function Model3DLibraryModal({
                         {adminMode && m.owner_name && (
                           <>
                             <span>·</span>
-                            <span className="px-1.5 py-0.2 rounded bg-stone-100 text-stone-700 font-semibold truncate max-w-[110px]">
+                            <span className="px-1.5 rounded bg-stone-100 text-stone-700 font-semibold truncate max-w-[100px]">
                               {m.owner_name}
                             </span>
                           </>
@@ -460,7 +460,7 @@ export default function Model3DLibraryModal({
                     <button
                       type="button"
                       onClick={() => onSelectModel(m)}
-                      className="px-3 py-1 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
                     >
                       <Check className="w-3 h-3" />
                       <span>Dùng mô hình</span>
@@ -468,9 +468,9 @@ export default function Model3DLibraryModal({
                   )}
                 </div>
               </div>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

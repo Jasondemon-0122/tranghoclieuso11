@@ -287,6 +287,58 @@ export default function Model3DBlockEditor({ block, onUpdateBlock }) {
           </div>
         </div>
 
+        {/* Thư viện 3D hiển thị inline ngay tại khối đang soạn (không che trang web) */}
+        <Model3DLibraryModal
+          isOpen={libraryTargetIdx !== null}
+          onClose={() => setLibraryTargetIdx(null)}
+          currentUser={currentUser}
+          targetLabel={
+            typeof libraryTargetIdx === "number"
+              ? `Chọn cho mô hình #${libraryTargetIdx + 1}`
+              : "Thêm vào danh sách"
+          }
+          onSelectModel={(libModel) => {
+            const pickedPatch = {
+              name: libModel.name || "Mô hình 3D",
+              url: libModel.url,
+              optimizePreset: libModel.optimize_preset || "balanced",
+              fileInfo: {
+                isValidGlb: true,
+                fileSizeBytes: libModel.file_size_bytes || 0,
+                fileSizeFormatted: formatBytes(libModel.file_size_bytes || 0),
+                optimizedBytes: libModel.file_size_bytes || 0,
+                optimizedFormatted: formatBytes(libModel.file_size_bytes || 0),
+                triangleCount: libModel.triangle_count || 0,
+                meshCount: libModel.mesh_count || 0,
+                performanceLevel: "fast",
+                performanceLabel: "Từ Thư viện"
+              }
+            };
+
+            if (libraryTargetIdx === "append") {
+              const emptyIdx = models.findIndex((m) => !m.url);
+              if (emptyIdx !== -1) {
+                updateModelAt(emptyIdx, pickedPatch);
+              } else {
+                onUpdateBlock({
+                  models: [
+                    ...models,
+                    {
+                      id: `m3d-${Date.now()}-${models.length + 1}`,
+                      caption: "",
+                      scale: 1,
+                      ...pickedPatch
+                    }
+                  ]
+                });
+              }
+            } else if (typeof libraryTargetIdx === "number") {
+              updateModelAt(libraryTargetIdx, pickedPatch);
+            }
+            setLibraryTargetIdx(null);
+          }}
+        />
+
         {models.map((m, idx) => {
           const slotId = m.id || idx;
           const st = statusMap[slotId];
@@ -494,52 +546,6 @@ export default function Model3DBlockEditor({ block, onUpdateBlock }) {
           />
         </div>
       )}
-
-      <Model3DLibraryModal
-        isOpen={libraryTargetIdx !== null}
-        onClose={() => setLibraryTargetIdx(null)}
-        currentUser={currentUser}
-        onSelectModel={(libModel) => {
-          const pickedPatch = {
-            name: libModel.name || "Mô hình 3D",
-            url: libModel.url,
-            optimizePreset: libModel.optimize_preset || "balanced",
-            fileInfo: {
-              isValidGlb: true,
-              fileSizeBytes: libModel.file_size_bytes || 0,
-              fileSizeFormatted: formatBytes(libModel.file_size_bytes || 0),
-              optimizedBytes: libModel.file_size_bytes || 0,
-              optimizedFormatted: formatBytes(libModel.file_size_bytes || 0),
-              triangleCount: libModel.triangle_count || 0,
-              meshCount: libModel.mesh_count || 0,
-              performanceLevel: "fast",
-              performanceLabel: "Từ Thư viện"
-            }
-          };
-
-          if (libraryTargetIdx === "append") {
-            const emptyIdx = models.findIndex((m) => !m.url);
-            if (emptyIdx !== -1) {
-              updateModelAt(emptyIdx, pickedPatch);
-            } else {
-              onUpdateBlock({
-                models: [
-                  ...models,
-                  {
-                    id: `m3d-${Date.now()}-${models.length + 1}`,
-                    caption: "",
-                    scale: 1,
-                    ...pickedPatch
-                  }
-                ]
-              });
-            }
-          } else if (typeof libraryTargetIdx === "number") {
-            updateModelAt(libraryTargetIdx, pickedPatch);
-          }
-          setLibraryTargetIdx(null);
-        }}
-      />
     </div>
   );
 }
