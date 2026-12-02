@@ -5129,11 +5129,46 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                   </span>
                                                 ))}
                                               </div>
-                                              {block.url && getEmbedPlatformInfo(block.url)?.tip && (
-                                                <p className="text-[11px] text-sky-800 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5 mt-1.5">
-                                                  {getEmbedPlatformInfo(block.url).tip}
-                                                </p>
-                                              )}
+                                              {block.url && (() => {
+                                                const pInfo = getEmbedPlatformInfo(block.url);
+                                                const effectiveMode = block.embedMode || (pInfo.prefersExternalCard ? "card" : "iframe");
+                                                return (
+                                                  <div className="mt-2 space-y-2">
+                                                    <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-stone-50 border border-stone-200">
+                                                      <span className="text-[11px] font-bold text-stone-600">Kiểu hiển thị:</span>
+                                                      <div className="flex items-center gap-1">
+                                                        <button
+                                                          type="button"
+                                                          onClick={() => updateReformSectionBlock(currentReform.id, secIdx, block.id, { embedMode: "iframe" })}
+                                                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors cursor-pointer ${
+                                                            effectiveMode === "iframe"
+                                                              ? "bg-[#0F2942] text-white border-[#0F2942]"
+                                                              : "bg-white text-stone-600 border-stone-300 hover:bg-stone-100"
+                                                          }`}
+                                                        >
+                                                          Khung nhúng (Iframe)
+                                                        </button>
+                                                        <button
+                                                          type="button"
+                                                          onClick={() => updateReformSectionBlock(currentReform.id, secIdx, block.id, { embedMode: "card" })}
+                                                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors cursor-pointer ${
+                                                            effectiveMode === "card"
+                                                              ? "bg-[#8B1A1A] text-white border-[#8B1A1A]"
+                                                              : "bg-white text-stone-600 border-stone-300 hover:bg-stone-100"
+                                                          }`}
+                                                        >
+                                                          Thẻ mở trực tiếp
+                                                        </button>
+                                                      </div>
+                                                    </div>
+                                                    {pInfo?.tip && (
+                                                      <p className="text-[11px] text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5">
+                                                        {pInfo.tip}
+                                                      </p>
+                                                    )}
+                                                  </div>
+                                                );
+                                              })()}
                                             </div>
 
                                             <div>
@@ -5149,33 +5184,67 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                               />
                                             </div>
 
-                                            {/* Live Iframe Preview trong CMS (Vùng Demo Hiển Thị) */}
-                                            {block.url && (
+                                            {/* Live Iframe / Card Preview trong CMS (Vùng Demo Hiển Thị) */}
+                                            {block.url && (() => {
+                                              const pInfo = getEmbedPlatformInfo(block.url);
+                                              const effectiveMode = block.embedMode || (pInfo.prefersExternalCard ? "card" : "iframe");
+                                              const openUrl = extractIframeSrc(block.url);
+                                              return (
                                               <div className="mt-2 p-3 rounded-xl bg-emerald-50/45 border-2 border-dashed border-emerald-400/75 space-y-2">
                                                 <div className="flex items-center justify-between">
                                                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-bold uppercase tracking-wider">
                                                     <Eye className="w-3 h-3" />
-                                                    <span>Xem Trước Hiển Thị ({block.height || 600}px)</span>
+                                                    <span>
+                                                      {effectiveMode === "card"
+                                                        ? `Xem Trước Thẻ Bài Tập (${pInfo.label})`
+                                                        : `Xem Trước Hiển Thị (${block.height || 600}px)`}
+                                                    </span>
                                                   </span>
                                                   <span className="text-[10px] text-emerald-800 font-semibold font-mono">
-                                                    Demo Iframe
+                                                    {effectiveMode === "card" ? "Thẻ mở trực tiếp" : "Demo Iframe"}
                                                   </span>
                                                 </div>
-                                                <div
-                                                  className="w-full rounded-xl overflow-hidden border border-emerald-200 shadow-inner bg-white relative"
-                                                  style={{ height: `${Math.min(block.height || 600, 480)}px` }}
-                                                >
-                                                  <iframe
-                                                    src={getEmbedUrl(block.url)}
-                                                    title="Preview Form"
-                                                    className="w-full h-full border-0"
-                                                    referrerPolicy="no-referrer-when-downgrade"
-                                                    allow="fullscreen; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals allow-downloads"
-                                                  />
-                                                </div>
+                                                {effectiveMode === "card" ? (
+                                                  <div className="p-4 rounded-xl bg-white border border-emerald-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                    <div className="space-y-1 min-w-0">
+                                                      <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${pInfo.badgeClass}`}>
+                                                        {pInfo.label}
+                                                      </span>
+                                                      <p className="font-bold text-sm text-[#0F2942] truncate">
+                                                        {block.title || "Bài tập tương tác trực tuyến"}
+                                                      </p>
+                                                      {block.description && (
+                                                        <p className="text-xs text-stone-600 line-clamp-2">{block.description}</p>
+                                                      )}
+                                                    </div>
+                                                    <a
+                                                      href={openUrl}
+                                                      target="_blank"
+                                                      rel="noopener noreferrer"
+                                                      className="shrink-0 px-4 py-2 rounded-xl bg-[#8B1A1A] hover:bg-red-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm"
+                                                    >
+                                                      <ExternalLink className="w-3.5 h-3.5" />
+                                                      <span>Làm bài trên {pInfo.label}</span>
+                                                    </a>
+                                                  </div>
+                                                ) : (
+                                                  <div
+                                                    className="w-full rounded-xl overflow-hidden border border-emerald-200 shadow-inner bg-white relative"
+                                                    style={{ height: `${Math.min(block.height || 600, 480)}px` }}
+                                                  >
+                                                    <iframe
+                                                      src={getEmbedUrl(block.url)}
+                                                      title="Preview Form"
+                                                      className="w-full h-full border-0"
+                                                      referrerPolicy="no-referrer-when-downgrade"
+                                                      allow="fullscreen; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals allow-downloads"
+                                                    />
+                                                  </div>
+                                                )}
                                               </div>
-                                            )}
+                                              );
+                                            })()}
                                           </div>
                                         )}
                                             {/* 8. MODEL 3D BLOCK (.GLB + AR + COMPARE) */}
@@ -9204,6 +9273,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
 
           if (block.type === "embed") {
             const pInfo = getEmbedPlatformInfo(block.url);
+            const effectiveMode = block.embedMode || (pInfo.prefersExternalCard ? "card" : "iframe");
+            const openUrl = extractIframeSrc(block.url);
             return wrapWithReqBadge(
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -9212,16 +9283,34 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${pInfo.badgeClass}`}>{pInfo.label}</span>
                   </div>
                 </div>
-                <div className="w-full rounded-xl overflow-hidden border border-stone-300 bg-white" style={{ height: `${Math.min(block.height || 600, 480)}px` }}>
-                  <iframe
-                    src={getEmbedUrl(block.url)}
-                    title={block.title || "Embed"}
-                    className="w-full h-full border-0"
-                    referrerPolicy="no-referrer-when-downgrade"
-                    allow="fullscreen; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals allow-downloads"
-                  />
-                </div>
+                {effectiveMode === "card" ? (
+                  <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      {block.description && <p className="text-xs text-stone-600">{block.description}</p>}
+                      <p className="text-[11px] text-stone-500">Bấm nút bên phải để làm bài trực tiếp trên {pInfo.label}.</p>
+                    </div>
+                    <a
+                      href={openUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 px-4 py-2 rounded-xl bg-[#8B1A1A] hover:bg-red-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Làm bài trên {pInfo.label}</span>
+                    </a>
+                  </div>
+                ) : (
+                  <div className="w-full rounded-xl overflow-hidden border border-stone-300 bg-white" style={{ height: `${Math.min(block.height || 600, 480)}px` }}>
+                    <iframe
+                      src={getEmbedUrl(block.url)}
+                      title={block.title || "Embed"}
+                      className="w-full h-full border-0"
+                      referrerPolicy="no-referrer-when-downgrade"
+                      allow="fullscreen; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals allow-downloads"
+                    />
+                  </div>
+                )}
               </div>
             );
           }

@@ -587,14 +587,12 @@ export const getEmbedPlatformInfo = (rawInput) => {
   const url = extractIframeSrc(rawInput).toLowerCase();
   if (!url) return { id: "none", label: "Liên kết", badgeClass: "bg-stone-100 text-stone-700" };
   if (url.includes("liveworksheets.com")) {
-    const isDirectPage = /liveworksheets\.com\/(w|worksheets)\//i.test(url) && !url.includes("/embed");
     return {
       id: "liveworksheets",
       label: "Liveworksheets",
       badgeClass: "bg-sky-100 text-sky-900 border-sky-200",
-      tip: isDirectPage
-        ? "Mẹo Liveworksheets: Nếu khung không hiện, hãy copy mã nhúng (Embed HTML) hoặc link dạng liveworksheets.com/c?... từ nút Share/Embed trên Liveworksheets."
-        : "Đã nhận diện liên kết nhúng Liveworksheets."
+      prefersExternalCard: true,
+      tip: "Liveworksheets chặn nhúng iframe trên website ngoài (refused to connect). Hệ thống tự động dùng Thẻ mở bài tập trực tiếp để học sinh bấm làm bài ngay không bị lỗi."
     };
   }
   if (url.includes("docs.google.com/forms")) {

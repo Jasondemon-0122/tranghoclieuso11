@@ -1975,6 +1975,7 @@ export default function LandingPage() {
             const embedSrc = getEmbedUrl(block.url);
             const rawOpenUrl = extractIframeSrc(block.url);
             const platformInfo = getEmbedPlatformInfo(block.url);
+            const effectiveMode = block.embedMode || (platformInfo.prefersExternalCard ? "card" : "iframe");
             const frameHeight = block.height || 600;
             return (
               <div key={block.id || bIdx} className="my-6 space-y-3">
@@ -2006,7 +2007,7 @@ export default function LandingPage() {
                     </div>
                   </div>
 
-                  {rawOpenUrl && (
+                  {rawOpenUrl && effectiveMode === "iframe" && (
                     <a
                       href={rawOpenUrl}
                       target="_blank"
@@ -2020,40 +2021,64 @@ export default function LandingPage() {
                   )}
                 </div>
 
-                <div
-                  className="w-full rounded-2xl overflow-hidden border-2 border-stone-300 shadow-xl bg-white relative"
-                  style={{ height: `${frameHeight}px` }}
-                >
-                  {embedSrc ? (
-                    <iframe
-                      src={embedSrc}
-                      title={block.title || "Biểu mẫu khảo sát trực tuyến"}
-                      className="w-full h-full border-0"
-                      referrerPolicy="no-referrer-when-downgrade"
-                      allow="fullscreen; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals allow-downloads"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-6 text-stone-400 text-center space-y-2">
-                      <FileText className="w-8 h-8 text-stone-300" />
-                      <p className="text-xs font-bold text-stone-600">Chưa thiết lập đường dẫn liên kết nhúng</p>
-                      <p className="text-xs text-stone-400">Giáo viên có thể dán link Google Forms, Liveworksheets, Wordwall, Padlet trong CMS.</p>
+                {effectiveMode === "card" && rawOpenUrl ? (
+                  <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-sky-50/80 via-white to-amber-50/50 border-2 border-sky-200/80 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0">
+                      <p className="text-sm font-bold text-[#0F2942]">
+                        Bài tập tương tác trên {platformInfo.label}
+                      </p>
+                      <p className="text-xs text-stone-600 leading-relaxed">
+                        {block.description || `Bấm nút bên cạnh để mở phiếu bài tập ${platformInfo.label} trong tab mới và hoàn thành trực tiếp.`}
+                      </p>
                     </div>
-                  )}
-                </div>
-                {rawOpenUrl && (
-                  <p className="text-[11px] text-stone-500 text-right">
-                    Nếu nội dung không hiển thị trong khung do chính sách bảo mật của trang nguồn, bấm{" "}
                     <a
                       href={rawOpenUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-bold text-purple-700 hover:underline"
+                      className="shrink-0 px-5 py-3 rounded-xl bg-gradient-to-r from-[#8B1A1A] to-red-800 hover:from-red-800 hover:to-red-900 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md transition-colors cursor-pointer"
                     >
-                      Mở Tab Mới
-                    </a>{" "}
-                    để làm bài trực tiếp.
-                  </p>
+                      <ExternalLink className="w-4 h-4 text-amber-300" />
+                      <span>Làm bài trên {platformInfo.label}</span>
+                    </a>
+                  </div>
+                ) : (
+                  <>
+                    <div
+                      className="w-full rounded-2xl overflow-hidden border-2 border-stone-300 shadow-xl bg-white relative"
+                      style={{ height: `${frameHeight}px` }}
+                    >
+                      {embedSrc ? (
+                        <iframe
+                          src={embedSrc}
+                          title={block.title || "Biểu mẫu khảo sát trực tuyến"}
+                          className="w-full h-full border-0"
+                          referrerPolicy="no-referrer-when-downgrade"
+                          allow="fullscreen; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals allow-downloads"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-stone-400 text-center space-y-2">
+                          <FileText className="w-8 h-8 text-stone-300" />
+                          <p className="text-xs font-bold text-stone-600">Chưa thiết lập đường dẫn liên kết nhúng</p>
+                          <p className="text-xs text-stone-400">Giáo viên có thể dán link Google Forms, Liveworksheets, Wordwall, Padlet trong CMS.</p>
+                        </div>
+                      )}
+                    </div>
+                    {rawOpenUrl && (
+                      <p className="text-[11px] text-stone-500 text-right">
+                        Nếu nội dung không hiển thị trong khung do chính sách bảo mật của trang nguồn, bấm{" "}
+                        <a
+                          href={rawOpenUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-bold text-purple-700 hover:underline"
+                        >
+                          Mở Tab Mới
+                        </a>{" "}
+                        để làm bài trực tiếp.
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             );
