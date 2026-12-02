@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { supabase } from "../lib/supabaseClient";
+import { supabase, isSupabaseConfigured } from "../lib/supabaseClient";
+import { saveSiteDataToIdb, loadSiteDataFromIdb, clearSiteDataFromIdb } from "../utils/localSiteDb";
 import {
   LANDING_PAGE_DATA,
   DEFAULT_CUSTOM_BLOCKS,
@@ -18,6 +19,29 @@ const STORAGE_SITE_DATA_KEY = "dvd_cms_site_data_v2";
 const STORAGE_STUDENT_LOGS_KEY = "dvd_student_logs_v2";
 const STORAGE_CLASSES_KEY = "dvd_cms_classes_v2";
 const STORAGE_STUDENT_PROGRESS_KEY = "dvd_student_progress_v2";
+
+// Lưu siteData an toàn: luôn lưu bản đầy đủ vào IndexedDB (không giới hạn 5MB),
+// còn localStorage chỉ lưu bản dự phòng và tự bắt lỗi QuotaExceededError.
+const persistSiteDataLocally = (nextSiteData) => {
+  saveSiteDataToIdb(nextSiteData);
+  try {
+    localStorage.setItem(STORAGE_SITE_DATA_KEY, JSON.stringify(nextSiteData));
+  } catch (err) {
+    console.warn("localStorage vượt quá 5MB, đã chuyển sang lưu bản đầy đủ trong IndexedDB:", err?.message);
+    try {
+      // Lưu bản rút gọn (lược bỏ chuỗi data: base64 quá lớn) vào localStorage để giữ cấu trúc text/link
+      const compactJson = JSON.stringify(nextSiteData, (key, val) => {
+        if (typeof val === "string" && val.startsWith("data:") && val.length > 80000) {
+          return "";
+        }
+        return val;
+      });
+      localStorage.setItem(STORAGE_SITE_DATA_KEY, compactJson);
+    } catch {
+      // Nếu vẫn đầy thì bỏ qua localStorage vì IndexedDB đã lưu đủ
+    }
+  }
+};
 
 const loadStudentProgressFromStorage = () => {
   try {
@@ -213,7 +237,7 @@ export const useAppStore = create((set, get) => ({
   // Cập nhật thông tin chung của trang (Tiêu đề, Header, Banner, Typography, Tabs...)
   updateSiteData: (partial) => {
     const nextSiteData = { ...get().siteData, ...partial };
-    localStorage.setItem(STORAGE_SITE_DATA_KEY, JSON.stringify(nextSiteData));
+    persistSiteDataLocally(nextSiteData);
     set({ siteData: nextSiteData, isSaveSuccess: true });
 
     // Tự động đồng bộ ngầm lên Supabase Cloud với Debounce nhẹ
@@ -230,6 +254,13 @@ export const useAppStore = create((set, get) => ({
 
   // Đồng bộ toàn bộ dữ liệu CMS & Nguồn học liệu lên Supabase Cloud
   syncToSupabase: async (isManual = false) => {
+    if (!isSupabaseConfigured) {
+      set({
+        cloudSyncStatus: "offline",
+        cloudSyncError: "Chưa cấu hình VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY."
+      });
+      return { success: false, error: "Supabase chưa được cấu hình" };
+    }
     set({ cloudSyncStatus: "syncing", cloudSyncError: null });
     const currentSiteData = get().siteData;
     const nowIso = new Date().toISOString();
@@ -299,6 +330,17 @@ export const useAppStore = create((set, get) => ({
 
   // Tải cấu hình & nguồn học liệu mới nhất từ Supabase Cloud về khi mở trang
   fetchSiteDataFromSupabase: async () => {
+    // Khôi phục bản đầy đủ từ IndexedDB trước (nếu có mô hình 3D hoặc ảnh lớn vượt 5MB localStorage)
+    const idbSiteData = await loadSiteDataFromIdb();
+    if (idbSiteData && typeof idbSiteData === "object") {
+      set({ siteData: { ...LANDING_PAGE_DATA, ...idbSiteData } });
+    }
+
+    if (!isSupabaseConfigured) {
+      set({ cloudSyncStatus: "offline" });
+      return;
+    }
+
     try {
       const { data, error } = await supabase
         .from("site_settings")
@@ -359,6 +401,7 @@ export const useAppStore = create((set, get) => ({
             const localClean = loadClassesFromStorage();
             set({ classesList: localClean });
           }
+          persistSiteDataLocally(merged);
           set({
             siteData: merged,
             cloudSyncStatus: "synced",
@@ -376,7 +419,7 @@ export const useAppStore = create((set, get) => ({
           if (Object.keys(partial).length > 0) {
             const updated = { ...current, ...partial };
             set({ siteData: updated });
-            localStorage.setItem(STORAGE_SITE_DATA_KEY, JSON.stringify(updated));
+            persistSiteDataLocally(updated);
           }
 
           set({
@@ -714,7 +757,12 @@ export const useAppStore = create((set, get) => ({
 
   // Khôi phục cài đặt gốc của trang
   resetSiteData: () => {
-    localStorage.removeItem(STORAGE_SITE_DATA_KEY);
+    clearSiteDataFromIdb();
+    try {
+      localStorage.removeItem(STORAGE_SITE_DATA_KEY);
+    } catch {
+      // ignore
+    }
     set({ siteData: LANDING_PAGE_DATA, isSaveSuccess: true });
     get().syncToSupabase(false);
     setTimeout(() => set({ isSaveSuccess: false }), 2500);

@@ -133,3 +133,20 @@ SET
   updated_at = NOW()
 WHERE username = 'lehuy' OR email = 'j4f2201@gmail.com';
 
+/* 5. BUCKET LƯU TRỮ MÔ HÌNH 3D (.GLB) & HÌNH ẢNH LỚN (cms-media) */
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('cms-media', 'cms-media', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+DROP POLICY IF EXISTS "Public read cms-media" ON storage.objects;
+CREATE POLICY "Public read cms-media" ON storage.objects
+  FOR SELECT USING (bucket_id = 'cms-media');
+
+DROP POLICY IF EXISTS "Public upload cms-media" ON storage.objects;
+CREATE POLICY "Public upload cms-media" ON storage.objects
+  FOR INSERT WITH CHECK (bucket_id = 'cms-media');
+
+DROP POLICY IF EXISTS "Public update cms-media" ON storage.objects;
+CREATE POLICY "Public update cms-media" ON storage.objects
+  FOR UPDATE USING (bucket_id = 'cms-media') WITH CHECK (bucket_id = 'cms-media');
+

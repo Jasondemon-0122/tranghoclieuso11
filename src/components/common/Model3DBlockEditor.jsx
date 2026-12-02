@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import UiTooltip from "./Tooltip";
 import Model3DViewer from "./Model3DViewer";
+import { uploadMediaToSupabaseStorage } from "../../lib/supabaseClient";
 import {
   MODEL_OPTIMIZE_PRESETS,
   MODEL_SIZE_PRESETS,
@@ -74,13 +75,30 @@ export default function Model3DBlockEditor({ block, onUpdateBlock }) {
     const targetPreset = chosenPreset || info.recommendedPreset || "balanced";
     try {
       const optResult = await optimizeGlbArrayBuffer(arrayBuffer, targetPreset);
-      const dataUrl = arrayBufferToDataUrl(optResult.optimizedBuffer);
+
+      // Ưu tiên đẩy file .glb lên Supabase Storage (tránh phình JSON & localStorage); nếu chưa bật bucket thì lưu DataURL vào IndexedDB
+      let finalUrl = "";
+      let uploadedToCloud = false;
+      const cloudRes = await uploadMediaToSupabaseStorage(
+        optResult.optimizedBuffer,
+        fileName,
+        "model/gltf-binary",
+        "models-3d"
+      );
+      if (cloudRes?.publicUrl) {
+        finalUrl = cloudRes.publicUrl;
+        uploadedToCloud = true;
+      } else {
+        finalUrl = arrayBufferToDataUrl(optResult.optimizedBuffer);
+      }
+
       const finalInfo = {
         ...info,
         optimizedBytes: optResult.optimizedBytes,
         optimizedFormatted: formatBytes(optResult.optimizedBytes),
         savedPercent: optResult.savedPercent,
-        resizedTexturesCount: optResult.resizedTexturesCount
+        resizedTexturesCount: optResult.resizedTexturesCount,
+        uploadedToCloud
       };
 
       const cleanBaseName = fileName.replace(/\.glb$/i, "");
@@ -88,20 +106,25 @@ export default function Model3DBlockEditor({ block, onUpdateBlock }) {
       const shouldAutoName = !currentName || /^Mô hình 3D #\d+$/i.test(currentName);
 
       updateModelAt(idx, {
-        url: dataUrl,
+        url: finalUrl,
         name: shouldAutoName ? cleanBaseName : currentName,
         optimizePreset: targetPreset,
         fileInfo: finalInfo
       });
+
+      const cloudNote = uploadedToCloud
+        ? " · Đã lưu lên Supabase Storage"
+        : " · Đã lưu cục bộ (IndexedDB)";
 
       setStatusMap((prev) => ({
         ...prev,
         [slotId]: {
           loading: false,
           success:
-            optResult.savedPercent > 0
+            (optResult.savedPercent > 0
               ? `Đã tối ưu nhẹ hơn ${optResult.savedPercent}% (${formatBytes(optResult.originalBytes)} → ${formatBytes(optResult.optimizedBytes)})`
-              : `Đã nhận diện chuẩn GLB (${info.fileSizeFormatted} · ${info.triangleCount.toLocaleString()} tam giác)`
+              : `Đã nhận diện chuẩn GLB (${info.fileSizeFormatted} · ${info.triangleCount.toLocaleString()} tam giác)`) +
+            cloudNote
         }
       }));
     } catch (err) {

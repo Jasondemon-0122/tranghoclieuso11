@@ -123,3 +123,49 @@ export const checkSupabaseFullDiagnostics = async () => {
 
   return result;
 };
+
+// Tải file nhị phân (.glb / ảnh) lên Supabase Storage bucket 'cms-media' (nếu đã kích hoạt)
+export const uploadMediaToSupabaseStorage = async (
+  arrayBufferOrBlob,
+  fileName = "model.glb",
+  contentType = "model/gltf-binary",
+  folder = "models-3d"
+) => {
+  if (!isSupabaseConfigured || !supabase?.storage) {
+    return { error: "Supabase Storage chưa được cấu hình" };
+  }
+  try {
+    const safeName = String(fileName || "file.glb")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9._-]/g, "_");
+    const objectPath = `${folder}/${Date.now()}-${safeName}`;
+    const blob =
+      arrayBufferOrBlob instanceof Blob
+        ? arrayBufferOrBlob
+        : new Blob([arrayBufferOrBlob], { type: contentType });
+
+    const { error: uploadErr } = await supabase.storage
+      .from("cms-media")
+      .upload(objectPath, blob, {
+        contentType,
+        cacheControl: "31536000",
+        upsert: false
+      });
+
+    if (uploadErr) {
+      return { error: uploadErr.message };
+    }
+
+    const { data: pubData } = supabase.storage
+      .from("cms-media")
+      .getPublicUrl(objectPath);
+
+    if (!pubData?.publicUrl) {
+      return { error: "Không lấy được đường dẫn công khai từ Supabase Storage" };
+    }
+    return { publicUrl: pubData.publicUrl };
+  } catch (err) {
+    return { error: err?.message || "Lỗi tải tệp lên Supabase Storage" };
+  }
+};
