@@ -3766,31 +3766,50 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-4">
                               <div>
-                                <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
-                                  Tên Chuyên Đề / Nhân Vật Lịch Sử *
-                                </label>
-                                <input
-                                  type="text"
+                                <div className="flex items-center justify-between mb-1">
+                                  <label className="text-xs font-bold uppercase text-gray-700">
+                                    Tên Chuyên Đề / Nhân Vật Lịch Sử *
+                                  </label>
+                                  <UiTooltip content="Bấm bảng màu hoặc bôi đen chữ để đổi Font, Cỡ chữ, Màu sắc">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-stone-500 hover:text-[#8B1A1A] cursor-help">
+                                      <MousePointerClick className="w-3 h-3" />
+                                      <span className="hidden sm:inline">Bôi đen để sửa Font/Màu</span>
+                                    </span>
+                                  </UiTooltip>
+                                </div>
+                                <ContextEditableInput
                                   value={currentReform.title}
                                   onChange={(e) => {
                                     updateReform(currentReform.id, { title: e.target.value });
                                     updateMainTab(currentMainTab.id, { title: e.target.value });
                                   }}
+                                  placeholder="Nhập tên chuyên đề..."
                                   className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 font-bold text-base focus:outline-none focus:border-[#8B1A1A]"
+                                  fontValue={currentReform.titleFont || tabTypography.headingFont}
+                                  sizeValue={currentReform.titleSize || tabTypography.headingSize || "32px"}
+                                  colorValue={currentReform.titleColor || tabTypography.headingColor || "#8B1A1A"}
+                                  onFontChange={(f) => updateReform(currentReform.id, { titleFont: f })}
+                                  onSizeChange={(sz) => updateReform(currentReform.id, { titleSize: sz })}
+                                  onColorChange={(c) => updateReform(currentReform.id, { titleColor: c })}
                                 />
                               </div>
 
-                              <div className="grid grid-cols-2 gap-3">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                   <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
                                     Niên Đại / Thời Kỳ
                                   </label>
-                                  <input
-                                    type="text"
+                                  <ContextEditableInput
                                     value={currentReform.period}
                                     onChange={(e) => updateReform(currentReform.id, { period: e.target.value })}
                                     placeholder="Thế kỷ XIV - XV..."
                                     className="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-xs focus:outline-none focus:border-[#8B1A1A]"
+                                    fontValue={currentReform.periodFont || tabTypography.headingFont}
+                                    sizeValue={currentReform.periodSize || "12px"}
+                                    colorValue={currentReform.periodColor || "#8B1A1A"}
+                                    onFontChange={(f) => updateReform(currentReform.id, { periodFont: f })}
+                                    onSizeChange={(sz) => updateReform(currentReform.id, { periodSize: sz })}
+                                    onColorChange={(c) => updateReform(currentReform.id, { periodColor: c })}
                                   />
                                 </div>
 
@@ -3798,12 +3817,17 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                   <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
                                     Huy Hiệu / Tag Nhận Diện
                                   </label>
-                                  <input
-                                    type="text"
+                                  <ContextEditableInput
                                     value={currentReform.tag || ""}
                                     onChange={(e) => updateReform(currentReform.id, { tag: e.target.value })}
                                     placeholder="Kinh tế - Xã hội đột phá..."
                                     className="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-xs focus:outline-none focus:border-[#8B1A1A]"
+                                    fontValue={currentReform.tagFont || tabTypography.descFont}
+                                    sizeValue={currentReform.tagSize || "12px"}
+                                    colorValue={currentReform.tagColor || "#78350F"}
+                                    onFontChange={(f) => updateReform(currentReform.id, { tagFont: f })}
+                                    onSizeChange={(sz) => updateReform(currentReform.id, { tagSize: sz })}
+                                    onColorChange={(c) => updateReform(currentReform.id, { tagColor: c })}
                                   />
                                 </div>
                               </div>
@@ -3829,12 +3853,12 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                   }}
                                   placeholder="Nhập tóm tắt trọng tâm chuyên đề..."
                                   className="text-xs sm:text-sm"
-                                  blockFont={tabTypography.descFont}
-                                  blockSize={tabTypography.descSize || "18px"}
-                                  blockColor={tabTypography.descColor || "#1E293B"}
-                                  onBlockFontChange={(f) => updateTabTypography(currentMainTab.id, { descFont: f })}
-                                  onBlockSizeChange={(sz) => updateTabTypography(currentMainTab.id, { descSize: sz })}
-                                  onBlockColorChange={(c) => updateTabTypography(currentMainTab.id, { descColor: c })}
+                                  blockFont={currentReform.summaryFont || tabTypography.descFont}
+                                  blockSize={currentReform.summarySize || tabTypography.descSize || "18px"}
+                                  blockColor={currentReform.summaryColor || tabTypography.descColor || "#1E293B"}
+                                  onBlockFontChange={(f) => updateReform(currentReform.id, { summaryFont: f })}
+                                  onBlockSizeChange={(sz) => updateReform(currentReform.id, { summarySize: sz })}
+                                  onBlockColorChange={(c) => updateReform(currentReform.id, { summaryColor: c })}
                                 />
                               </div>
 
@@ -3978,6 +4002,19 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                             || (currentReform?.sections || []).find((s) => s && s.id === secId)
                             || { id: secId, title: defaultTitle, content: "", blocks: [] };
                           const blocks = Array.isArray(sec.blocks) ? sec.blocks : [];
+                          const saveSectionMeta = (partial) => {
+                            if (secIdx >= 0) {
+                              updateReformSection(currentReform.id, secIdx, partial);
+                            } else {
+                              updateReformSection(currentReform.id, -1, {
+                                id: secId,
+                                title: sec.title || defaultTitle,
+                                content: sec.content || "",
+                                blocks,
+                                ...partial,
+                              });
+                            }
+                          };
 
                           return (
                             <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-stone-200 space-y-5">
@@ -4026,16 +4063,16 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                     <ContextEditableInput
                                       value={sec.title || defaultTitle}
                                       onChange={(e) => {
-                                        updateReformSection(currentReform.id, secIdx, { title: e.target.value });
+                                        saveSectionMeta({ title: e.target.value });
                                       }}
                                       placeholder="Nhập tiêu đề phân mục..."
                                       className="w-full px-2.5 py-1 rounded-lg border border-stone-300 font-bold text-xs sm:text-sm focus:outline-none focus:border-[#8B1A1A] bg-white transition-colors"
                                       fontValue={sec.titleFont || tabTypography.headingFont}
                                       sizeValue={sec.titleSize || "22px"}
                                       colorValue={sec.titleColor || tabTypography.headingColor || "#8B1A1A"}
-                                      onFontChange={(f) => updateReformSection(currentReform.id, secIdx, { titleFont: f })}
-                                      onSizeChange={(sz) => updateReformSection(currentReform.id, secIdx, { titleSize: sz })}
-                                      onColorChange={(c) => updateReformSection(currentReform.id, secIdx, { titleColor: c })}
+                                      onFontChange={(f) => saveSectionMeta({ titleFont: f })}
+                                      onSizeChange={(sz) => saveSectionMeta({ titleSize: sz })}
+                                      onColorChange={(c) => saveSectionMeta({ titleColor: c })}
                                     />
                                   </div>
                                   <UiTooltip content={`Phân mục này đang có ${blocks.length} khối học liệu`}>
@@ -4044,6 +4081,32 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                     </span>
                                   </UiTooltip>
                                 </div>
+                              </div>
+
+                              {/* 1b. Mô tả ngắn hiển thị dưới tên tiêu đề mục (tuỳ chọn, bôi đen chỉnh Font/Cỡ/Màu) */}
+                              <div className="bg-stone-50/80 border border-stone-200/90 rounded-xl p-3 space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <label className="text-[11px] font-bold uppercase tracking-wide text-stone-600 flex items-center gap-1.5">
+                                    <Type className="w-3.5 h-3.5 text-[#8B1A1A]" />
+                                    <span>Mô tả dưới tiêu đề mục (tuỳ chọn)</span>
+                                  </label>
+                                  <span className="text-[10px] text-stone-500 hidden sm:inline">
+                                    Bôi đen chữ hoặc bấm bảng màu để đổi Font, Cỡ, Màu
+                                  </span>
+                                </div>
+                                <RichTextContextEditor
+                                  rows={2}
+                                  value={sec.subtitle ?? ""}
+                                  onChange={(val) => saveSectionMeta({ subtitle: val })}
+                                  placeholder="Nhập mô tả ngắn hiển thị dưới tiêu đề mục (bỏ trống nếu không cần)..."
+                                  className="text-xs sm:text-sm"
+                                  blockFont={sec.subtitleFont || tabTypography.descFont}
+                                  blockSize={sec.subtitleSize || "14px"}
+                                  blockColor={sec.subtitleColor || "#64748B"}
+                                  onBlockFontChange={(f) => saveSectionMeta({ subtitleFont: f })}
+                                  onBlockSizeChange={(sz) => saveSectionMeta({ subtitleSize: sz })}
+                                  onBlockColorChange={(c) => saveSectionMeta({ subtitleColor: c })}
+                                />
                               </div>
 
                               {/* 2. Thanh Chèn Thành Phần (Màu Slate tách biệt với vùng nội dung) */}
@@ -9825,27 +9888,34 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                             />
                           </div>
                           <div className="md:col-span-7 space-y-2.5">
-                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">
-                              {previewReform.period}
+                            <span
+                              className="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold"
+                              style={{
+                                ...(previewReform.periodFont ? { fontFamily: getFontFamilyCss(previewReform.periodFont) } : {}),
+                                ...(previewReform.periodSize ? { fontSize: previewReform.periodSize } : {}),
+                                ...(previewReform.periodColor ? { color: previewReform.periodColor } : {})
+                              }}
+                            >
+                              <FormattedText text={previewReform.period} />
                             </span>
                             <h1
                               className="font-bold uppercase"
                               style={{
-                                fontFamily: getFontFamilyCss(previewTabTypo.headingFont),
-                                fontSize: previewTabTypo.headingSize || "28px",
-                                color: previewTabTypo.headingColor || "#8B1A1A"
+                                fontFamily: getFontFamilyCss(previewReform.titleFont || previewTabTypo.headingFont),
+                                fontSize: previewReform.titleSize || previewTabTypo.headingSize || "28px",
+                                color: previewReform.titleColor || previewTabTypo.headingColor || "#8B1A1A"
                               }}
                             >
-                              {previewReform.title}
+                              <FormattedText text={previewReform.title} />
                             </h1>
                             <FormattedText
                               as="div"
                               text={previewReform.summary}
                               className="leading-relaxed whitespace-pre-line text-justify"
                               style={{
-                                fontFamily: getFontFamilyCss(previewTabTypo.descFont),
-                                fontSize: previewTabTypo.descSize || "16px",
-                                color: previewTabTypo.descColor || "#1E293B"
+                                fontFamily: getFontFamilyCss(previewReform.summaryFont || previewTabTypo.descFont),
+                                fontSize: previewReform.summarySize || previewTabTypo.descSize || "16px",
+                                color: previewReform.summaryColor || previewTabTypo.descColor || "#1E293B"
                               }}
                             />
                           </div>
@@ -9860,16 +9930,30 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
 
                     return (
                       <div key={sec.id} className="bg-white/95 rounded-2xl p-5 sm:p-6 shadow border border-stone-200 space-y-4">
-                        <h2
-                          className="font-bold uppercase border-b border-stone-200 pb-2"
-                          style={{
-                            fontFamily: getFontFamilyCss(secObj.titleFont || previewTabTypo.headingFont),
-                            fontSize: secObj.titleSize || "20px",
-                            color: secObj.titleColor || previewTabTypo.headingColor || "#8B1A1A"
-                          }}
-                        >
-                          {secObj.title || sec.label}
-                        </h2>
+                        <div className="border-b border-stone-200 pb-2">
+                          <h2
+                            className="font-bold uppercase"
+                            style={{
+                              fontFamily: getFontFamilyCss(secObj.titleFont || previewTabTypo.headingFont),
+                              fontSize: secObj.titleSize || "20px",
+                              color: secObj.titleColor || previewTabTypo.headingColor || "#8B1A1A"
+                            }}
+                          >
+                            <FormattedText text={secObj.title || sec.label} />
+                          </h2>
+                          {secObj.subtitle ? (
+                            <FormattedText
+                              as="p"
+                              text={secObj.subtitle}
+                              className="text-xs sm:text-sm text-stone-600 mt-0.5 leading-relaxed"
+                              style={{
+                                ...(secObj.subtitleFont ? { fontFamily: getFontFamilyCss(secObj.subtitleFont) } : {}),
+                                ...(secObj.subtitleSize ? { fontSize: secObj.subtitleSize } : {}),
+                                ...(secObj.subtitleColor ? { color: secObj.subtitleColor } : {})
+                              }}
+                            />
+                          ) : null}
+                        </div>
                         {secBlocks.length > 0 ? (
                           <div className="space-y-4">
                             {secBlocks.map((blk, bIdx) => renderPreviewBlock(blk, bIdx))}

@@ -582,13 +582,18 @@ export const useAppStore = create((set, get) => ({
     get().updateSiteData({ reformsList: list });
   },
 
-  addReformSectionBlock: (reformId, sectionIdx, block, insertAtIndex = null) => {
+  addReformSectionBlock: (reformId, sectionIdx, block, insertAtIndex = null, fallbackMeta = null) => {
     const list = (get().siteData.reformsList || []).map((r) => {
       if (r.id !== reformId) return r;
       const nextSecs = [...(r.sections || [])];
       const validIdx = typeof sectionIdx === "number" && sectionIdx >= 0 && sectionIdx < nextSecs.length ? sectionIdx : -1;
       if (validIdx === -1) {
-        nextSecs.push({ id: `sec-${Date.now()}`, title: "Phân mục mới", content: "", blocks: [block] });
+        nextSecs.push({
+          id: fallbackMeta?.id || `sec-${Date.now()}`,
+          title: fallbackMeta?.title || "Phân mục mới",
+          content: "",
+          blocks: [block]
+        });
       } else {
         const curSec = nextSecs[validIdx] || { title: "", content: "", blocks: [] };
         const curBlocks = Array.isArray(curSec.blocks) ? curSec.blocks : [];

@@ -39,7 +39,8 @@ import {
   Landmark,
   Box,
   BookOpen,
-  MessageSquare
+  MessageSquare,
+  Folder
 } from "lucide-react";
 import Model3DViewer from "../components/common/Model3DViewer";
 import OpenQuestionBlock from "../components/common/OpenQuestionBlock";
@@ -2605,12 +2606,26 @@ export default function LandingPage() {
                         {/* Tiêu đề & Thông tin trọng tâm */}
                         <div className="md:col-span-7 space-y-4">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="bg-[#8B1A1A]/10 text-[#8B1A1A] border border-[#8B1A1A]/20 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
-                              {currentReform.period || "Chuyên đề lịch sử"}
+                            <span
+                              className="bg-[#8B1A1A]/10 text-[#8B1A1A] border border-[#8B1A1A]/20 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider"
+                              style={{
+                                ...(currentReform.periodFont ? { fontFamily: getFontFamilyCss(currentReform.periodFont) } : {}),
+                                ...(currentReform.periodSize ? { fontSize: currentReform.periodSize } : {}),
+                                ...(currentReform.periodColor ? { color: currentReform.periodColor } : {})
+                              }}
+                            >
+                              <FormattedText text={currentReform.period || "Chuyên đề lịch sử"} />
                             </span>
                             {currentReform.tag && (
-                              <span className="bg-amber-100 text-amber-900 border border-amber-300 px-3 py-1 rounded-full text-xs font-bold">
-                                {currentReform.tag}
+                              <span
+                                className="bg-amber-100 text-amber-900 border border-amber-300 px-3 py-1 rounded-full text-xs font-bold"
+                                style={{
+                                  ...(currentReform.tagFont ? { fontFamily: getFontFamilyCss(currentReform.tagFont) } : {}),
+                                  ...(currentReform.tagSize ? { fontSize: currentReform.tagSize } : {}),
+                                  ...(currentReform.tagColor ? { color: currentReform.tagColor } : {})
+                                }}
+                              >
+                                <FormattedText text={currentReform.tag} />
                               </span>
                             )}
                           </div>
@@ -2618,12 +2633,12 @@ export default function LandingPage() {
                           <h1
                             className="font-bold uppercase tracking-wide leading-tight transition-all"
                             style={{
-                              fontFamily: getFontFamilyCss(tabTypo.headingFont),
-                              fontSize: tabTypo.headingSize || "32px",
-                              color: tabTypo.headingColor || "#8B1A1A"
+                              fontFamily: getFontFamilyCss(currentReform.titleFont || tabTypo.headingFont),
+                              fontSize: currentReform.titleSize || tabTypo.headingSize || "32px",
+                              color: currentReform.titleColor || tabTypo.headingColor || "#8B1A1A"
                             }}
                           >
-                            {currentReform.title}
+                            <FormattedText text={currentReform.title} />
                           </h1>
 
                           <div className="w-20 h-1 bg-gradient-to-r from-amber-400 via-[#8B1A1A] to-amber-400 rounded-full" />
@@ -2633,9 +2648,9 @@ export default function LandingPage() {
                             text={currentReform.summary}
                             className="leading-relaxed text-justify transition-all whitespace-pre-line"
                             style={{
-                              fontFamily: getFontFamilyCss(tabTypo.descFont),
-                              fontSize: tabTypo.descSize || "18px",
-                              color: tabTypo.descColor || "#1E293B"
+                              fontFamily: getFontFamilyCss(currentReform.summaryFont || tabTypo.descFont),
+                              fontSize: currentReform.summarySize || tabTypo.descSize || "18px",
+                              color: currentReform.summaryColor || tabTypo.descColor || "#1E293B"
                             }}
                           />
                         </div>
@@ -2664,16 +2679,30 @@ export default function LandingPage() {
                           <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0">
                             <Clock className="w-4 h-4" />
                           </div>
-                          <h2
-                            className="font-bold uppercase text-lg sm:text-xl min-w-0"
-                            style={{
-                              fontFamily: getFontFamilyCss(secObj.titleFont || tabTypo.headingFont),
-                              ...(secObj.titleSize ? { fontSize: secObj.titleSize } : {}),
-                              color: secObj.titleColor || tabTypo.headingColor || "#8B1A1A"
-                            }}
-                          >
-                            {contextTitle}
-                          </h2>
+                          <div className="min-w-0">
+                            <h2
+                              className="font-bold uppercase text-lg sm:text-xl min-w-0"
+                              style={{
+                                fontFamily: getFontFamilyCss(secObj.titleFont || tabTypo.headingFont),
+                                ...(secObj.titleSize ? { fontSize: secObj.titleSize } : {}),
+                                color: secObj.titleColor || tabTypo.headingColor || "#8B1A1A"
+                              }}
+                            >
+                              <FormattedText text={contextTitle} />
+                            </h2>
+                            {secObj.subtitle ? (
+                              <FormattedText
+                                as="p"
+                                text={secObj.subtitle}
+                                className="text-xs sm:text-sm text-stone-600 mt-0.5 leading-relaxed"
+                                style={{
+                                  ...(secObj.subtitleFont ? { fontFamily: getFontFamilyCss(secObj.subtitleFont) } : {}),
+                                  ...(secObj.subtitleSize ? { fontSize: secObj.subtitleSize } : {}),
+                                  ...(secObj.subtitleColor ? { color: secObj.subtitleColor } : {})
+                                }}
+                              />
+                            ) : null}
+                          </div>
                         </div>
                       </div>
 
@@ -2718,9 +2747,21 @@ export default function LandingPage() {
                               color: secObj.titleColor || tabTypo.headingColor || "#8B1A1A"
                             }}
                           >
-                            {contentTitle}
+                            <FormattedText text={contentTitle} />
                           </h2>
                         </div>
+                        {secObj.subtitle ? (
+                          <FormattedText
+                            as="p"
+                            text={secObj.subtitle}
+                            className="text-xs sm:text-sm text-stone-600 mt-0.5 leading-relaxed"
+                            style={{
+                              ...(secObj.subtitleFont ? { fontFamily: getFontFamilyCss(secObj.subtitleFont) } : {}),
+                              ...(secObj.subtitleSize ? { fontSize: secObj.subtitleSize } : {}),
+                              ...(secObj.subtitleColor ? { color: secObj.subtitleColor } : {})
+                            }}
+                          />
+                        ) : null}
                       </div>
 
                       {hasBlocks ? (
@@ -2770,16 +2811,30 @@ export default function LandingPage() {
                           <div className="w-9 h-9 rounded-xl bg-purple-100 border border-purple-200 text-purple-800 flex items-center justify-center shrink-0">
                             <Sparkles className="w-4 h-4" />
                           </div>
-                          <h2
-                            className="font-bold uppercase text-lg sm:text-xl min-w-0"
-                            style={{
-                              fontFamily: getFontFamilyCss(secObj.titleFont || tabTypo.headingFont),
-                              ...(secObj.titleSize ? { fontSize: secObj.titleSize } : {}),
-                              color: secObj.titleColor || tabTypo.headingColor || "#8B1A1A"
-                            }}
-                          >
-                            {sigTitle}
-                          </h2>
+                          <div className="min-w-0">
+                            <h2
+                              className="font-bold uppercase text-lg sm:text-xl min-w-0"
+                              style={{
+                                fontFamily: getFontFamilyCss(secObj.titleFont || tabTypo.headingFont),
+                                ...(secObj.titleSize ? { fontSize: secObj.titleSize } : {}),
+                                color: secObj.titleColor || tabTypo.headingColor || "#8B1A1A"
+                              }}
+                            >
+                              <FormattedText text={sigTitle} />
+                            </h2>
+                            {secObj.subtitle ? (
+                              <FormattedText
+                                as="p"
+                                text={secObj.subtitle}
+                                className="text-xs sm:text-sm text-stone-600 mt-0.5 leading-relaxed"
+                                style={{
+                                  ...(secObj.subtitleFont ? { fontFamily: getFontFamilyCss(secObj.subtitleFont) } : {}),
+                                  ...(secObj.subtitleSize ? { fontSize: secObj.subtitleSize } : {}),
+                                  ...(secObj.subtitleColor ? { color: secObj.subtitleColor } : {})
+                                }}
+                              />
+                            ) : null}
+                          </div>
                         </div>
                       </div>
 
@@ -2817,16 +2872,30 @@ export default function LandingPage() {
                           <div className="w-9 h-9 rounded-xl bg-emerald-100 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0">
                             <MessageSquare className="w-4 h-4" />
                           </div>
-                          <h2
-                            className="font-bold uppercase text-lg sm:text-xl min-w-0"
-                            style={{
-                              fontFamily: getFontFamilyCss(secObj.titleFont || tabTypo.headingFont),
-                              ...(secObj.titleSize ? { fontSize: secObj.titleSize } : {}),
-                              color: secObj.titleColor || tabTypo.headingColor || "#8B1A1A"
-                            }}
-                          >
-                            {resTitle}
-                          </h2>
+                          <div className="min-w-0">
+                            <h2
+                              className="font-bold uppercase text-lg sm:text-xl min-w-0"
+                              style={{
+                                fontFamily: getFontFamilyCss(secObj.titleFont || tabTypo.headingFont),
+                                ...(secObj.titleSize ? { fontSize: secObj.titleSize } : {}),
+                                color: secObj.titleColor || tabTypo.headingColor || "#8B1A1A"
+                              }}
+                            >
+                              <FormattedText text={resTitle} />
+                            </h2>
+                            {secObj.subtitle ? (
+                              <FormattedText
+                                as="p"
+                                text={secObj.subtitle}
+                                className="text-xs sm:text-sm text-stone-600 mt-0.5 leading-relaxed"
+                                style={{
+                                  ...(secObj.subtitleFont ? { fontFamily: getFontFamilyCss(secObj.subtitleFont) } : {}),
+                                  ...(secObj.subtitleSize ? { fontSize: secObj.subtitleSize } : {}),
+                                  ...(secObj.subtitleColor ? { color: secObj.subtitleColor } : {})
+                                }}
+                              />
+                            ) : null}
+                          </div>
                         </div>
                       </div>
 
@@ -2953,6 +3022,7 @@ export default function LandingPage() {
                 // CÁC MỤC TỰ TẠO KHÁC
                 const customSecObj = (currentReform?.sections || []).find((s) => s && s.id === sec.id);
                 const hasCustomBlocks = Array.isArray(customSecObj?.blocks) && customSecObj.blocks.length > 0;
+                const customTitle = customSecObj?.title || sec.label;
 
                 return (
                   <div
@@ -2960,20 +3030,32 @@ export default function LandingPage() {
                     className="bg-white/95 backdrop-blur-sm rounded-3xl p-6 sm:p-8 shadow-lg border border-stone-200 space-y-6"
                   >
                     <div className="flex items-center gap-3 border-b border-stone-200 pb-3">
-                      <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-900 flex items-center justify-center font-bold">
-                        📁
+                      <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-900 flex items-center justify-center shrink-0">
+                        <Folder className="w-5 h-5" />
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <h2
                           className="font-bold uppercase text-lg sm:text-xl"
                           style={{
-                            fontFamily: getFontFamilyCss(tabTypo.headingFont),
-                            color: tabTypo.headingColor || "#8B1A1A"
+                            fontFamily: getFontFamilyCss(customSecObj?.titleFont || tabTypo.headingFont),
+                            ...(customSecObj?.titleSize ? { fontSize: customSecObj.titleSize } : {}),
+                            color: customSecObj?.titleColor || tabTypo.headingColor || "#8B1A1A"
                           }}
                         >
-                          {sec.label}
+                          <FormattedText text={customTitle} />
                         </h2>
-                        <span className="text-xs text-gray-500">Phân mục nội dung bổ sung cho chuyên đề {currentTab.title}</span>
+                        {customSecObj?.subtitle ? (
+                          <FormattedText
+                            as="p"
+                            text={customSecObj.subtitle}
+                            className="text-xs sm:text-sm text-gray-500 mt-0.5 leading-relaxed"
+                            style={{
+                              ...(customSecObj?.subtitleFont ? { fontFamily: getFontFamilyCss(customSecObj.subtitleFont) } : {}),
+                              ...(customSecObj?.subtitleSize ? { fontSize: customSecObj.subtitleSize } : {}),
+                              ...(customSecObj?.subtitleColor ? { color: customSecObj.subtitleColor } : {})
+                            }}
+                          />
+                        ) : null}
                       </div>
                     </div>
 
