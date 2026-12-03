@@ -6109,7 +6109,12 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                   <label className="block text-xs font-semibold text-gray-700 mb-1">Kiểu phông nội dung</label>
                                   <FontPickerDropdown
                                     value={tabTypography.descFont || "serif"}
-                                    onChange={(fontId) => updateTabTypography(currentMainTab.id, { descFont: fontId })}
+                                    onChange={(fontId) => {
+                                      updateTabTypography(currentMainTab.id, { descFont: fontId });
+                                      if (currentReform?.id) {
+                                        updateReform(currentReform.id, { summaryFont: fontId });
+                                      }
+                                    }}
                                     placeholder="Chọn phông nội dung..."
                                   />
                                 </div>
@@ -6124,7 +6129,12 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                       <button
                                         key={sz}
                                         type="button"
-                                        onClick={() => updateTabTypography(currentMainTab.id, { descSize: sz })}
+                                        onClick={() => {
+                                          updateTabTypography(currentMainTab.id, { descSize: sz });
+                                          if (currentReform?.id) {
+                                            updateReform(currentReform.id, { summarySize: sz });
+                                          }
+                                        }}
                                         className={`py-1.5 text-xs font-bold rounded-lg border transition ${
                                           (tabTypography.descSize || "18px") === sz
                                             ? "bg-[#0F2942] text-white border-[#0F2942]"

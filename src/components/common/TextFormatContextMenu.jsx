@@ -12,7 +12,7 @@ import {
   Plus,
   Minus
 } from "lucide-react";
-import { AVAILABLE_FONTS } from "../../data/fontsData";
+import { AVAILABLE_FONTS, getFontFamilyCss } from "../../data/fontsData";
 
 const WORD_TEXT_COLORS = [
   { name: "Đen than", hex: "#1E293B" },
@@ -142,9 +142,20 @@ export default function TextFormatContextMenu({
 
   const currentSizeNum = parseInt(currentSize, 10) || 16;
 
-  const matchedFont = AVAILABLE_FONTS.find(
-    (f) => f.id === currentFont || f.css === currentFont
-  );
+  const normalizeFontStr = (val) => String(val || "").replace(/['"\s]/g, "").toLowerCase();
+  const targetFontNorm = normalizeFontStr(currentFont);
+  const resolvedFontNorm = currentFont ? normalizeFontStr(getFontFamilyCss(currentFont)) : "";
+
+  const matchedFont = AVAILABLE_FONTS.find((f) => {
+    if (!currentFont) return false;
+    const fIdNorm = normalizeFontStr(f.id);
+    const fCssNorm = normalizeFontStr(f.css);
+    return (
+      fIdNorm === targetFontNorm ||
+      fCssNorm === targetFontNorm ||
+      (resolvedFontNorm && fCssNorm === resolvedFontNorm)
+    );
+  });
   const selectedFontId = matchedFont?.id || AVAILABLE_FONTS[0].id;
 
   const fontGroups = Array.from(new Set(AVAILABLE_FONTS.map((f) => f.group)));

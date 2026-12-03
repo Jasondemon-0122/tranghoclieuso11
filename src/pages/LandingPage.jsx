@@ -2515,9 +2515,9 @@ export default function LandingPage() {
                                 text={currentReform.summary}
                                 className="leading-relaxed text-justify whitespace-pre-line"
                                 style={{
-                                  fontFamily: getFontFamilyCss(tabTypo.descFont),
-                                  fontSize: tabTypo.descSize || "17px",
-                                  color: tabTypo.descColor || "#1E293B"
+                                  fontFamily: getFontFamilyCss(currentReform.summaryFont || tabTypo.descFont),
+                                  fontSize: currentReform.summarySize || tabTypo.descSize || "17px",
+                                  color: currentReform.summaryColor || tabTypo.descColor || "#1E293B"
                                 }}
                               />
                             </div>

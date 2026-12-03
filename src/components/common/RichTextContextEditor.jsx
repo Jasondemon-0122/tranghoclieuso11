@@ -306,11 +306,31 @@ export function RichTextContextEditor({
     }));
   };
 
+  const stripInlineStyleFromEditor = (cssProps) => {
+    const el = editorRef.current;
+    if (!el) return;
+    const props = Array.isArray(cssProps) ? cssProps : [cssProps];
+    let changed = false;
+    el.querySelectorAll("span").forEach((span) => {
+      props.forEach((prop) => {
+        if (span.style?.[prop]) {
+          span.style[prop] = "";
+          changed = true;
+        }
+      });
+      if (!span.getAttribute("style") || !span.getAttribute("style").trim()) {
+        span.removeAttribute("style");
+      }
+    });
+    if (changed) emitChange();
+  };
+
   const handleSelectFont = (fontObj) => {
     if (menuState.isSelectionMode && savedRangeRef.current) {
       applyStyleToSelection({ fontFamily: fontObj.css });
       setMenuState((prev) => ({ ...prev, activeFont: fontObj.id }));
     } else {
+      stripInlineStyleFromEditor("fontFamily");
       onBlockFontChange?.(fontObj.id);
       setMenuState((prev) => ({ ...prev, activeFont: fontObj.id }));
     }
@@ -321,6 +341,7 @@ export function RichTextContextEditor({
       applyStyleToSelection({ fontSize: sz });
       setMenuState((prev) => ({ ...prev, activeSize: sz }));
     } else {
+      stripInlineStyleFromEditor("fontSize");
       onBlockSizeChange?.(sz);
       setMenuState((prev) => ({ ...prev, activeSize: sz }));
     }
@@ -331,6 +352,7 @@ export function RichTextContextEditor({
       applyStyleToSelection({ color: hex });
       setMenuState((prev) => ({ ...prev, activeColor: hex }));
     } else {
+      stripInlineStyleFromEditor("color");
       onBlockColorChange?.(hex);
       setMenuState((prev) => ({ ...prev, activeColor: hex }));
     }
@@ -345,14 +367,25 @@ export function RichTextContextEditor({
 
   const handleApplyToWholeBlock = () => {
     const { activeFont, activeSize, activeColor } = menuState;
+    const propsToStrip = [];
     if (activeFont && onBlockFontChange) {
       const matched = AVAILABLE_FONTS.find(
         (f) => f.id === activeFont || f.css === activeFont
       );
       onBlockFontChange(matched ? matched.id : activeFont);
+      propsToStrip.push("fontFamily");
     }
-    if (activeSize && onBlockSizeChange) onBlockSizeChange(activeSize);
-    if (activeColor && onBlockColorChange) onBlockColorChange(activeColor);
+    if (activeSize && onBlockSizeChange) {
+      onBlockSizeChange(activeSize);
+      propsToStrip.push("fontSize");
+    }
+    if (activeColor && onBlockColorChange) {
+      onBlockColorChange(activeColor);
+      propsToStrip.push("color");
+    }
+    if (propsToStrip.length > 0) {
+      stripInlineStyleFromEditor(propsToStrip);
+    }
     setMenuState((prev) => ({ ...prev, isOpen: false }));
   };
 
@@ -379,6 +412,8 @@ export function RichTextContextEditor({
         className={`w-full px-3 py-2 ${canFormatBlock ? "pr-9" : ""} rounded-lg border border-gray-300 bg-white leading-relaxed focus:outline-none focus:border-[#8B1A1A] focus:ring-2 focus:ring-[#8B1A1A]/15 whitespace-pre-wrap break-words transition-shadow ${className}`}
         style={{
           minHeight: `${minHeightPx}px`,
+          ...(blockFont ? { fontFamily: getFontFamilyCss(blockFont) } : {}),
+          ...(blockColor ? { color: blockColor } : {}),
           ...style
         }}
       />
