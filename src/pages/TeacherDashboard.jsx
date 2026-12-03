@@ -83,7 +83,8 @@ import {
   MessageSquareQuote,
   Info,
   Box,
-  ClipboardCheck
+  ClipboardCheck,
+  GripVertical
 } from "lucide-react";
 import {
   BarChart,
@@ -308,6 +309,10 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
   // State ngăn kéo tinh chỉnh Phông chữ & Cấu trúc phân mục riêng của Tab Chuyên đề
   const [showTopicTypography, setShowTopicTypography] = useState(false);
   const [showTopicStructure, setShowTopicStructure] = useState(false);
+
+  // State kéo thả sắp xếp thứ tự các phân mục con (tabs) trong chuyên đề
+  const [draggedSubTabId, setDraggedSubTabId] = useState(null);
+  const [dragOverSubTabId, setDragOverSubTabId] = useState(null);
 
   // State mở nhanh Menu Định dạng (Font/Cỡ/Màu) bằng nút icon trên từng khối
   const [blockTypoMenu, setBlockTypoMenu] = useState(null);
@@ -3439,8 +3444,19 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                           </div>
                         </div>
 
-                        {/* Hàng 2: Thanh Phân Mục Con Cấp 2 */}
-                        <div className="bg-stone-50/90 border-t border-stone-200/80 px-4 py-2 rounded-b-2xl">
+                        {/* Hàng 2: Thanh Phân Mục Con Cấp 2 (Hỗ trợ kéo thả đổi vị trí) */}
+                        <div className="bg-stone-50/90 border-t border-stone-200/80 px-4 py-2 rounded-b-2xl space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500">
+                            <span className="inline-flex items-center gap-1.5 font-medium">
+                              <GripVertical className="w-3.5 h-3.5 text-stone-400" />
+                              <span>Kéo thả các thẻ mục bên dưới để thay đổi thứ tự hiển thị</span>
+                            </span>
+                            {draggedSubTabId && (
+                              <span className="text-[11px] font-bold text-[#8B1A1A] bg-amber-100/90 px-2 py-0.5 rounded-full border border-amber-300 animate-pulse">
+                                Thả vào vị trí mục muốn đổi
+                              </span>
+                            )}
+                          </div>
                           <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 scrollbar-thin">
                             {(tabSectionsConfig || []).filter(Boolean).map((item, sIdx) => {
                               let SubIcon = FileText;
@@ -3468,6 +3484,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                               const displayLabel = item.label || `Mục ${sIdx + 1}`;
                               const blocksCount = item.id === "overview" ? 1 : getSectionBlocksCount(item.id);
                               const isActive = topicSubSection === item.id;
+                              const isBeingDragged = draggedSubTabId === item.id;
+                              const isDropTarget = dragOverSubTabId === item.id && draggedSubTabId !== item.id;
 
                               if (editingSubTabId === item.id) {
                                 return (
@@ -3528,16 +3546,66 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                               return (
                                 <div
                                   key={item.id}
-                                  className={`group/subtab inline-flex items-center rounded-xl text-xs font-bold transition-colors shadow-xs ${
+                                  draggable
+                                  onDragStart={(e) => {
+                                    setDraggedSubTabId(item.id);
+                                    e.dataTransfer.effectAllowed = "move";
+                                    e.dataTransfer.setData("text/plain", item.id);
+                                  }}
+                                  onDragOver={(e) => {
+                                    e.preventDefault();
+                                    if (draggedSubTabId && draggedSubTabId !== item.id) {
+                                      e.dataTransfer.dropEffect = "move";
+                                      setDragOverSubTabId(item.id);
+                                    }
+                                  }}
+                                  onDragLeave={() => {
+                                    if (dragOverSubTabId === item.id) {
+                                      setDragOverSubTabId(null);
+                                    }
+                                  }}
+                                  onDrop={(e) => {
+                                    e.preventDefault();
+                                    const sourceId = draggedSubTabId || e.dataTransfer.getData("text/plain");
+                                    if (sourceId && sourceId !== item.id) {
+                                      const list = [...(tabSectionsConfig || []).filter(Boolean)];
+                                      const fromIdx = list.findIndex((s) => s.id === sourceId);
+                                      const toIdx = list.findIndex((s) => s.id === item.id);
+                                      if (fromIdx !== -1 && toIdx !== -1) {
+                                        const [moved] = list.splice(fromIdx, 1);
+                                        list.splice(toIdx, 0, moved);
+                                        updateTabSectionsConfig(currentMainTab.id, list);
+                                      }
+                                    }
+                                    setDraggedSubTabId(null);
+                                    setDragOverSubTabId(null);
+                                  }}
+                                  onDragEnd={() => {
+                                    setDraggedSubTabId(null);
+                                    setDragOverSubTabId(null);
+                                  }}
+                                  className={`group/subtab inline-flex items-center rounded-xl text-xs font-bold transition-all duration-150 shadow-xs select-none ${
                                     isActive
                                       ? "bg-[#8B1A1A] text-white shadow-sm ring-2 ring-[#8B1A1A]/25"
                                       : "bg-white text-stone-700 hover:bg-stone-100 border border-stone-200"
+                                  } ${isBeingDragged ? "opacity-45 scale-95 cursor-grabbing" : ""} ${
+                                    isDropTarget
+                                      ? "ring-2 ring-amber-500 scale-[1.03] shadow-md !border-amber-500"
+                                      : ""
                                   }`}
                                 >
+                                  <span
+                                    title="Kéo thả để thay đổi vị trí mục này"
+                                    className={`pl-1.5 pr-0.5 py-1.5 cursor-grab active:cursor-grabbing flex items-center opacity-40 group-hover/subtab:opacity-90 transition-opacity ${
+                                      isActive ? "text-amber-200" : "text-stone-400"
+                                    }`}
+                                  >
+                                    <GripVertical className="w-3.5 h-3.5" />
+                                  </span>
                                   <button
                                     type="button"
                                     onClick={() => setTopicSubSection(item.id)}
-                                    className="px-2.5 py-1.5 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                    className="pr-2 pl-1 py-1.5 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                                   >
                                     <SubIcon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? "text-amber-300" : "text-stone-500"}`} />
                                     <span>{displayLabel}</span>
