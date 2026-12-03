@@ -82,7 +82,8 @@ import {
   Columns2,
   MessageSquareQuote,
   Info,
-  Box
+  Box,
+  ClipboardCheck
 } from "lucide-react";
 import {
   BarChart,
@@ -104,6 +105,8 @@ import { RichTextContextEditor, ContextEditableInput } from "../components/commo
 import Model3DBlockEditor from "../components/common/Model3DBlockEditor";
 import Model3DViewer from "../components/common/Model3DViewer";
 import OpenQuestionBlock from "../components/common/OpenQuestionBlock";
+import SurveyBlock from "../components/common/SurveyBlock";
+import SurveyBlockEditor from "../components/common/SurveyBlockEditor";
 import { FormattedText, stripRichHtml } from "../utils/richTextUtils";
 import { convertGoogleDriveUrl, getSafeMediaUrl } from "../utils/mediaUtils";
 
@@ -4161,7 +4164,51 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                     <span>Câu hỏi mở rộng</span>
                                   </button>
                                 </UiTooltip>
+
+                                <UiTooltip content="Khảo sát hiểu bài: Tùy chỉnh mức độ đánh giá & ô học sinh gửi câu hỏi cho giáo viên.">
+                                  <button
+                                    type="button"
+                                    onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("survey"))}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:border-orange-400 hover:bg-orange-50/60 text-stone-700 hover:text-orange-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <ClipboardCheck className="w-3.5 h-3.5 text-orange-700" />
+                                    <span>Khảo sát</span>
+                                  </button>
+                                </UiTooltip>
                               </div>
+
+                              {/* Tùy chọn quản lý Khung Khảo sát mặc định ở Mục 5 (resources) */}
+                              {secId === "resources" && !blocks.some((b) => b && b.type === "survey") && (
+                                <div className="px-3.5 py-2.5 rounded-xl bg-orange-50/70 border border-orange-200 flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 text-xs text-orange-950 font-semibold">
+                                    <ClipboardCheck className="w-4 h-4 text-orange-700 shrink-0" />
+                                    <span>
+                                      {sec.hideDefaultSurvey
+                                        ? "Khung Khảo sát hiểu bài mặc định ở cuối mục đang ĐƯỢC ẨN."
+                                        : "Đang hiện khung Khảo sát hiểu bài mặc định ở cuối mục."}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("survey"));
+                                        updateReformSection(currentReform.id, secIdx, { hideDefaultSurvey: true });
+                                      }}
+                                      className="px-2.5 py-1 rounded-lg bg-[#8B1A1A] hover:bg-red-800 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                                    >
+                                      Chuyển thành khối để chỉnh sửa
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => updateReformSection(currentReform.id, secIdx, { hideDefaultSurvey: !sec.hideDefaultSurvey })}
+                                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-orange-100 border border-orange-300 text-orange-900 text-[11px] font-bold transition-colors cursor-pointer"
+                                    >
+                                      {sec.hideDefaultSurvey ? "Hiện lại mặc định" : "Ẩn mặc định"}
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
 
                               {/* 3. Danh sách các khối nội dung (Canvas) */}
                               <div className="space-y-4">
@@ -4323,6 +4370,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                   ? "bg-cyan-50 text-cyan-800 border border-cyan-200"
                                                   : block.type === "open-question"
                                                   ? "bg-teal-50 text-teal-800 border border-teal-200"
+                                                  : block.type === "survey"
+                                                  ? "bg-orange-50 text-orange-800 border border-orange-200"
                                                   : "bg-stone-100 text-stone-800 border border-stone-200"
                                               }`}
                                             >
@@ -4335,7 +4384,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                               {block.type === "embed" && <><ExternalLink className="w-3 h-3" /><span>Form / Link</span></>}
                                               {block.type === "model3d" && <><Box className="w-3 h-3" /><span>Mô hình 3D</span></>}
                                               {block.type === "open-question" && <><HelpCircle className="w-3 h-3" /><span>Câu hỏi mở rộng</span></>}
-                                              {!["text", "image", "video", "media-text", "columns-2", "callout", "embed", "model3d", "open-question"].includes(block.type) && (
+                                              {block.type === "survey" && <><ClipboardCheck className="w-3 h-3" /><span>Khảo sát</span></>}
+                                              {!["text", "image", "video", "media-text", "columns-2", "callout", "embed", "model3d", "open-question", "survey"].includes(block.type) && (
                                                 <><Folder className="w-3 h-3" /><span>Tài liệu</span></>
                                               )}
                                             </span>
@@ -5384,6 +5434,17 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                             </div>
                                           </div>
                                         )}
+
+                                        {/* 10. KHỐI KHẢO SÁT HIỂU BÀI & TRAO ĐỔI TÙY BIẾN */}
+                                        {block.type === "survey" && (
+                                          <SurveyBlockEditor
+                                            block={block}
+                                            tabTypography={tabTypography}
+                                            onUpdateBlock={(patch) =>
+                                              updateReformSectionBlock(currentReform.id, secIdx, block.id, patch)
+                                            }
+                                          />
+                                        )}
                                           </div>
                                         )}
                                       </div>
@@ -5420,7 +5481,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                                 { type: "columns-2", label: "2 Cột", Icon: Columns2, color: "text-indigo-600", tip: "Bố cục 2 cột song song" },
                                                 { type: "callout", label: "Trích dẫn", Icon: MessageSquareQuote, color: "text-rose-600", tip: "Khung ghi chú / danh ngôn" },
                                                 { type: "model3d", label: "Mô hình 3D", Icon: Box, color: "text-cyan-700", tip: "Tải file .GLB, chiếu AR & đối sánh" },
-                                                { type: "open-question", label: "Câu hỏi mở rộng", Icon: HelpCircle, color: "text-teal-700", tip: "Học sinh tự trả lời + lọc từ thô tục" }
+                                                { type: "open-question", label: "Câu hỏi mở rộng", Icon: HelpCircle, color: "text-teal-700", tip: "Học sinh tự trả lời + lọc từ thô tục" },
+                                                { type: "survey", label: "Khảo sát", Icon: ClipboardCheck, color: "text-orange-700", tip: "Khảo sát mức độ hiểu bài & hỏi đáp" }
                                               ].map(({ type, label, Icon, color, tip }) => (
                                                 <UiTooltip key={type} content={tip}>
                                                   <button
@@ -5526,6 +5588,17 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                               </div>
                                             </div>
                                           </div>
+                                        )}
+
+                                        {/* 10. KHỐI KHẢO SÁT HIỂU BÀI & TRAO ĐỔI TÙY BIẾN */}
+                                        {block.type === "survey" && (
+                                          <SurveyBlockEditor
+                                            block={block}
+                                            tabTypography={tabTypography}
+                                            onUpdateBlock={(patch) =>
+                                              updateReformSectionBlock(currentReform.id, secIdx, block.id, patch)
+                                            }
+                                          />
                                         )}
                                           </div>
                                         )}
@@ -5652,6 +5725,16 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                     >
                                       <HelpCircle className="w-3.5 h-3.5 text-teal-700" />
                                       <span>Câu hỏi mở rộng</span>
+                                    </button>
+                                  </UiTooltip>
+                                  <UiTooltip content="Thêm Khối Khảo sát hiểu bài tùy biến">
+                                    <button
+                                      type="button"
+                                      onClick={() => addReformSectionBlock(currentReform.id, secIdx, createDefaultSectionBlock("survey"))}
+                                      className="px-3 py-1.5 rounded-xl border border-dashed border-stone-300 hover:border-orange-400 hover:bg-orange-50/50 text-stone-600 hover:text-orange-800 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    >
+                                      <ClipboardCheck className="w-3.5 h-3.5 text-orange-700" />
+                                      <span>Khảo sát</span>
                                     </button>
                                   </UiTooltip>
                                 </div>
@@ -9542,6 +9625,17 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
             return wrapWithReqBadge(
               <OpenQuestionBlock
                 block={block}
+                tabTypo={previewTabTypo}
+                isPreview={true}
+              />
+            );
+          }
+
+          if (block.type === "survey") {
+            return wrapWithReqBadge(
+              <SurveyBlock
+                block={block}
+                reformTitle={previewReform?.title || ""}
                 tabTypo={previewTabTypo}
                 isPreview={true}
               />

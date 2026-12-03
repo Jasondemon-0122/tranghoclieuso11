@@ -794,6 +794,24 @@ export const createDefaultSectionBlock = (type) => {
         customBlockedWords: ""
       };
       break;
+    case "survey":
+      blockData = {
+        id: `blk-survey-${ts}`,
+        type: "survey",
+        title: "Khảo Sát Mức Độ Hiểu Bài & Trao Đổi",
+        showRating: true,
+        ratingLabel: "1. Em tự đánh giá mức độ hiểu bài về chuyên đề này:",
+        ratingOptions: [
+          { id: "high", label: "Đã nắm ý chính", tone: "green" },
+          { id: "medium", label: "Còn mơ hồ", tone: "amber" },
+          { id: "low", label: "Cần giảng lại", tone: "red" }
+        ],
+        questionLabel: "2. Câu hỏi hoặc phần kiến thức em muốn trao đổi sâu hơn:",
+        placeholder: "Ví dụ: Em muốn tìm hiểu rõ hơn về tính thực tiễn trong cải cách...",
+        submitLabel: "Gửi câu hỏi cho Thầy/Cô",
+        requireQuestion: true
+      };
+      break;
     default:
       blockData = {
         id: `blk-custom-${ts}`,

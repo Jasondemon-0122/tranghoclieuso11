@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import Model3DViewer from "../components/common/Model3DViewer";
 import OpenQuestionBlock from "../components/common/OpenQuestionBlock";
+import SurveyBlock from "../components/common/SurveyBlock";
 import { getFontFamilyCss } from "../data/fontsData";
 import { getSafeMediaUrl, detectMediaType } from "../utils/mediaUtils";
 
@@ -2189,6 +2190,30 @@ export default function LandingPage() {
             );
           }
 
+          if (block.type === "survey") {
+            return (
+              <div key={block.id || bIdx} className="my-4">
+                <SurveyBlock
+                  block={block}
+                  reformTitle={currentReform.title}
+                  tabTypo={tabTypo}
+                  onSubmitSurvey={async ({ confidence: conf, status, question }) => {
+                    await addStudentLog({
+                      studentName: currentUser ? currentUser.name : "Học sinh (Khách vãng lai)",
+                      className: currentUser?.className || "11A1",
+                      reformId: currentReform.id,
+                      reformTitle: currentReform.title,
+                      timeSpent: "04 phút",
+                      status,
+                      confidence: conf,
+                      question
+                    });
+                  }}
+                />
+              </div>
+            );
+          }
+
             return null;
           };
 
@@ -2803,7 +2828,8 @@ export default function LandingPage() {
                         </div>
                       )}
 
-                      {/* Khung Khảo sát tương tác học sinh */}
+                      {/* Khung Khảo sát tương tác học sinh mặc định (ẩn nếu giáo viên đã tắt hoặc tự thêm khối Khảo sát riêng) */}
+                      {!secObj.hideDefaultSurvey && !(secObj.blocks || []).some((b) => b && b.type === "survey") && (
                       <div className="pt-2">
 
                       {submittedNote ? (
@@ -2910,6 +2936,7 @@ export default function LandingPage() {
                         </form>
                       )}
                       </div>
+                      )}
                     </div>
                   );
                 }
