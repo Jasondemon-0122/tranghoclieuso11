@@ -42,7 +42,9 @@ import {
   BookOpen,
   MessageSquare,
   Folder,
-  RefreshCw
+  RefreshCw,
+  Image as ImageIcon,
+  Download
 } from "lucide-react";
 import Model3DViewer from "../components/common/Model3DViewer";
 import OpenQuestionBlock from "../components/common/OpenQuestionBlock";
@@ -361,6 +363,7 @@ export default function LandingPage() {
   const [dashboardInitialTab, setDashboardInitialTab] = useState("cms");
   const [activeSection, setActiveSection] = useState("sec-banner");
   const [selectedReform, setSelectedReform] = useState(null);
+  const [previewResourceItem, setPreviewResourceItem] = useState(null);
 
   // State cho In-Place Real-Time Component Editor
   const [editorTarget, setEditorTarget] = useState(null); // { type: 'brand'|'banner'|'intro'|'reform'|'block', id?: string }
@@ -1993,6 +1996,15 @@ export default function LandingPage() {
           }
 
           if (block.type === "resource-list") {
+            const detectKind = (item) => {
+              const rawUrl = String(item?.url || "").toLowerCase().split("?")[0];
+              const tag = String(item?.tag || "").toLowerCase();
+              if (rawUrl.endsWith(".pdf") || tag === "pdf") return "pdf";
+              if (/\.(png|jpe?g|webp|gif|svg)$/.test(rawUrl) || ["png", "jpg", "jpeg", "webp", "gif", "ảnh"].includes(tag)) return "image";
+              if (/\.(mp4|webm|mov|m4v)$/.test(rawUrl) || tag === "video") return "video";
+              return "link";
+            };
+
             return (
               <div key={block.id || bIdx} className="my-6 space-y-3">
                 {block.title && (
@@ -2004,32 +2016,75 @@ export default function LandingPage() {
                       color: block.headingColor || tabTypo?.headingColor || "#8B1A1A"
                     }}
                   >
-                    {block.title}
+                    <FormattedText as="span" text={block.title} />
                   </h4>
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                  {(block.items || []).map((item, iIdx) => (
-                    <a
-                      key={iIdx}
-                      href={item.url || "#"}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-3.5 rounded-xl bg-white border border-stone-200 hover:border-amber-400 hover:shadow-md transition flex flex-col justify-between group/res"
-                    >
-                      <div className="space-y-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 inline-block">
-                          {item.tag || item.type || "Tài liệu"}
-                        </span>
-                        <p className="font-bold text-xs text-[#0F2942] group-hover/res:text-[#8B1A1A] transition line-clamp-2">
-                          {item.name}
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-gray-500 mt-2 pt-2 border-t border-stone-100">
-                        <span>{item.type || "Xem / Tải về"}</span>
-                        <ExternalLink className="w-3.5 h-3.5 text-gray-400 group-hover/res:text-[#8B1A1A]" />
-                      </div>
-                    </a>
-                  ))}
+                  {(block.items || []).map((item, iIdx) => {
+                    const kind = detectKind(item);
+                    const isPreviewable = kind === "pdf" || kind === "image" || kind === "video";
+                    const KindIcon =
+                      kind === "image"
+                        ? ImageIcon
+                        : kind === "video"
+                          ? Video
+                          : kind === "pdf"
+                            ? FileText
+                            : ExternalLink;
+
+                    if (isPreviewable && item.url && item.url !== "#") {
+                      return (
+                        <button
+                          key={iIdx}
+                          type="button"
+                          onClick={() => setPreviewResourceItem({ ...item, kind })}
+                          className="text-left p-3.5 rounded-xl bg-white border border-stone-200 hover:border-amber-400 hover:shadow-md transition flex flex-col justify-between group/res cursor-pointer"
+                        >
+                          <div className="space-y-1.5 w-full">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 inline-block">
+                                {item.tag || item.type || "Tài liệu"}
+                              </span>
+                              <KindIcon className="w-3.5 h-3.5 text-[#8B1A1A]/75 shrink-0" />
+                            </div>
+                            <p className="font-bold text-xs text-[#0F2942] group-hover/res:text-[#8B1A1A] transition line-clamp-2">
+                              {item.name}
+                            </p>
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] text-gray-500 mt-2 pt-2 border-t border-stone-100 w-full">
+                            <span>{item.type || "Xem trực tiếp"}</span>
+                            <Eye className="w-3.5 h-3.5 text-gray-400 group-hover/res:text-[#8B1A1A]" />
+                          </div>
+                        </button>
+                      );
+                    }
+
+                    return (
+                      <a
+                        key={iIdx}
+                        href={item.url || "#"}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-3.5 rounded-xl bg-white border border-stone-200 hover:border-amber-400 hover:shadow-md transition flex flex-col justify-between group/res"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 inline-block">
+                              {item.tag || item.type || "Tài liệu"}
+                            </span>
+                            <KindIcon className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                          </div>
+                          <p className="font-bold text-xs text-[#0F2942] group-hover/res:text-[#8B1A1A] transition line-clamp-2">
+                            {item.name}
+                          </p>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-gray-500 mt-2 pt-2 border-t border-stone-100">
+                          <span>{item.type || "Xem / Tải về"}</span>
+                          <ExternalLink className="w-3.5 h-3.5 text-gray-400 group-hover/res:text-[#8B1A1A]" />
+                        </div>
+                      </a>
+                    );
+                  })}
                 </div>
               </div>
             );
@@ -3119,6 +3174,84 @@ export default function LandingPage() {
           </div>
         </div>
       </footer>
+
+      {/* ================= MODAL XEM TRƯỚC TÀI LIỆU (PDF / ẢNH / VIDEO) ================= */}
+      {previewResourceItem && (
+        <div
+          className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+          onClick={() => setPreviewResourceItem(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-stone-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 sm:px-6 py-3.5 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 mr-2">
+                  {previewResourceItem.tag || previewResourceItem.type || "Tài liệu"}
+                </span>
+                <h3 className="font-bold text-sm sm:text-base text-[#0F2942] truncate inline-block align-middle max-w-[60vw]">
+                  {previewResourceItem.name}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={previewResourceItem.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-bold flex items-center gap-1.5 transition"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Mở tab mới</span>
+                </a>
+                <a
+                  href={previewResourceItem.url}
+                  download={previewResourceItem.name || true}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-[#8B1A1A] hover:bg-[#6e1414] text-white text-xs font-bold flex items-center gap-1.5 transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Tải về</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewResourceItem(null)}
+                  className="p-1.5 rounded-lg hover:bg-stone-200 text-stone-600 cursor-pointer"
+                  aria-label="Đóng xem trước"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 bg-stone-900/95 flex items-center justify-center overflow-auto p-2 sm:p-4 min-h-[320px]">
+              {previewResourceItem.kind === "pdf" && (
+                <iframe
+                  src={previewResourceItem.url}
+                  title={previewResourceItem.name}
+                  className="w-full h-[72vh] rounded-lg bg-white border-0"
+                />
+              )}
+              {previewResourceItem.kind === "image" && (
+                <img
+                  src={previewResourceItem.url}
+                  alt={previewResourceItem.name}
+                  className="max-w-full max-h-[75vh] object-contain rounded-lg shadow-lg"
+                />
+              )}
+              {previewResourceItem.kind === "video" && (
+                <video
+                  src={previewResourceItem.url}
+                  controls
+                  autoPlay
+                  className="max-w-full max-h-[75vh] rounded-lg shadow-lg bg-black"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ================= THÔNG BÁO PHIÊN BẢN MỚI (CHỐNG CACHE CŨ TRÊN TRÌNH DUYỆT) ================= */}
       {hasNewVersion && (

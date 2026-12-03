@@ -110,6 +110,7 @@ import SurveyBlock from "../components/common/SurveyBlock";
 import SurveyBlockEditor from "../components/common/SurveyBlockEditor";
 import { FormattedText, stripRichHtml } from "../utils/richTextUtils";
 import { convertGoogleDriveUrl, getSafeMediaUrl } from "../utils/mediaUtils";
+import { uploadMediaToSupabaseStorage } from "../lib/supabaseClient";
 
 export default function TeacherDashboard({ onExitToSite, initialTab }) {
   const {
@@ -319,6 +320,10 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
   // State kéo thả sắp xếp thứ tự các phân mục con (tabs) trong chuyên đề
   const [draggedSubTabId, setDraggedSubTabId] = useState(null);
   const [dragOverSubTabId, setDragOverSubTabId] = useState(null);
+
+  // State tải file trực tiếp (PDF / Ảnh / Video) trong khối Tài Liệu Mở Rộng lên Supabase Storage
+  const [uploadingResourceKey, setUploadingResourceKey] = useState(null);
+  const [resourceUploadError, setResourceUploadError] = useState(null);
 
   // State mở nhanh Menu Định dạng (Font/Cỡ/Màu) bằng nút icon trên từng khối
   const [blockTypoMenu, setBlockTypoMenu] = useState(null);
@@ -5194,111 +5199,292 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                         )}
 
                                         {/* 7. RESOURCE LIST BLOCK */}
-                                        {block.type === "resource-list" && (
-                                          <div className="space-y-3">
-                                            <div>
-                                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
-                                                Tiêu Đề Danh Mục Tài Liệu
-                                              </label>
-                                              <ContextEditableInput
-                                                value={block.title || ""}
-                                                onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { title: e.target.value })}
-                                                placeholder="Hồ sơ tài liệu nghiên cứu..."
-                                                className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A] bg-white"
-                                                fontValue={block.headingFont || tabTypography.headingFont}
-                                                sizeValue={block.headingSize || "16px"}
-                                                colorValue={block.headingColor || tabTypography.headingColor || "#8B1A1A"}
-                                                onFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
-                                                onSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingSize: sz })}
-                                                onColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
-                                              />
-                                            </div>
+                                        {block.type === "resource-list" && (() => {
+                                          const detectMetaFromFile = (file) => {
+                                            const ext = (file.name.split(".").pop() || "").toLowerCase();
+                                            const mime = (file.type || "").toLowerCase();
+                                            if (ext === "pdf" || mime === "application/pdf") {
+                                              return { tag: "PDF", type: "Tài liệu PDF" };
+                                            }
+                                            if (mime.startsWith("image/") || ["png", "jpg", "jpeg", "webp", "gif", "svg"].includes(ext)) {
+                                              return { tag: ext ? ext.toUpperCase() : "Ảnh", type: "Hình ảnh tư liệu" };
+                                            }
+                                            if (mime.startsWith("video/") || ["mp4", "webm", "mov", "m4v"].includes(ext)) {
+                                              return { tag: "Video", type: "Video bài giảng" };
+                                            }
+                                            if (["doc", "docx"].includes(ext)) {
+                                              return { tag: "Word", type: "Tài liệu Word" };
+                                            }
+                                            if (["ppt", "pptx"].includes(ext)) {
+                                              return { tag: "Slide", type: "Bài giảng PowerPoint" };
+                                            }
+                                            if (["xls", "xlsx"].includes(ext)) {
+                                              return { tag: "Excel", type: "Bảng tính Excel" };
+                                            }
+                                            return { tag: ext ? ext.toUpperCase() : "File", type: "Tài liệu đính kèm" };
+                                          };
 
-                                            <div className="space-y-2">
-                                              <div className="flex items-center justify-between">
-                                                <label className="text-[11px] font-bold uppercase text-gray-600">
-                                                  Các Mục Tài Liệu / File / Link ({block.items?.length || 0})
+                                          const handleUploadResourceFiles = async (fileList, targetItemIdx = null) => {
+                                            const files = Array.from(fileList || []);
+                                            if (files.length === 0) return;
+                                            setResourceUploadError(null);
+                                            const key = `${block.id}-${targetItemIdx ?? "batch"}`;
+                                            setUploadingResourceKey(key);
+
+                                            try {
+                                              let nextItems = [...(block.items || [])];
+                                              const filesToProcess = targetItemIdx !== null ? [files[0]] : files;
+
+                                              for (const file of filesToProcess) {
+                                                if (file.size > 50 * 1024 * 1024) {
+                                                  setResourceUploadError(`Tệp "${file.name}" vượt quá 50MB. Thầy/cô vui lòng nén nhỏ hơn hoặc dùng link Google Drive.`);
+                                                  continue;
+                                                }
+                                                const res = await uploadMediaToSupabaseStorage(
+                                                  file,
+                                                  file.name,
+                                                  file.type || "application/octet-stream",
+                                                  "resources"
+                                                );
+                                                if (res?.error) {
+                                                  setResourceUploadError(`Không thể tải "${file.name}" lên Supabase Storage: ${res.error}`);
+                                                  continue;
+                                                }
+
+                                                const meta = detectMetaFromFile(file);
+                                                const cleanTitle = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ").trim();
+
+                                                if (targetItemIdx !== null && nextItems[targetItemIdx]) {
+                                                  const existingName = (nextItems[targetItemIdx].name || "").trim();
+                                                  const shouldReplaceName = !existingName || existingName === "Tài liệu học tập mới";
+                                                  nextItems[targetItemIdx] = {
+                                                    ...nextItems[targetItemIdx],
+                                                    name: shouldReplaceName ? (cleanTitle || file.name) : existingName,
+                                                    url: res.publicUrl,
+                                                    tag: meta.tag,
+                                                    type: meta.type
+                                                  };
+                                                } else {
+                                                  nextItems.push({
+                                                    name: cleanTitle || file.name,
+                                                    type: meta.type,
+                                                    url: res.publicUrl,
+                                                    tag: meta.tag
+                                                  });
+                                                }
+                                              }
+
+                                              updateReformSectionBlock(currentReform.id, secIdx, block.id, { items: nextItems });
+                                            } finally {
+                                              setUploadingResourceKey(null);
+                                            }
+                                          };
+
+                                          const isBatchUploading = uploadingResourceKey === `${block.id}-batch`;
+
+                                          return (
+                                            <div className="space-y-3">
+                                              <div>
+                                                <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
+                                                  Tiêu Đề Danh Mục Tài Liệu
                                                 </label>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => {
-                                                    const curItems = block.items || [];
-                                                    updateReformSectionBlock(currentReform.id, secIdx, block.id, {
-                                                      items: [
-                                                        ...curItems,
-                                                        { name: "Tài liệu học tập mới", type: "Tài liệu", url: "#", tag: "Mới" }
-                                                      ]
-                                                    });
-                                                  }}
-                                                  className="px-2.5 py-1 rounded bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-bold flex items-center gap-1 transition"
-                                                >
-                                                  <Plus className="w-3 h-3" />
-                                                  <span>Thêm Tài Liệu</span>
-                                                </button>
+                                                <ContextEditableInput
+                                                  value={block.title || ""}
+                                                  onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { title: e.target.value })}
+                                                  placeholder="Hồ sơ tài liệu nghiên cứu..."
+                                                  className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A] bg-white"
+                                                  fontValue={block.headingFont || tabTypography.headingFont}
+                                                  sizeValue={block.headingSize || "16px"}
+                                                  colorValue={block.headingColor || tabTypography.headingColor || "#8B1A1A"}
+                                                  onFontChange={(f) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingFont: f })}
+                                                  onSizeChange={(sz) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingSize: sz })}
+                                                  onColorChange={(c) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { headingColor: c })}
+                                                />
                                               </div>
 
-                                              {(block.items || []).map((item, itIdx) => (
-                                                <div
-                                                  key={itIdx}
-                                                  className="p-3 bg-stone-50 rounded-xl border border-stone-200 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
-                                                >
-                                                  <div className="sm:col-span-5">
-                                                    <input
-                                                      type="text"
-                                                      value={item.name}
-                                                      onChange={(e) => {
-                                                        const nextItems = [...(block.items || [])];
-                                                        nextItems[itIdx] = { ...nextItems[itIdx], name: e.target.value };
-                                                        updateReformSectionBlock(currentReform.id, secIdx, block.id, { items: nextItems });
-                                                      }}
-                                                      placeholder="Tên tài liệu..."
-                                                      className="w-full px-2 py-1 rounded border border-gray-300 text-xs font-bold"
-                                                    />
-                                                  </div>
-                                                  <div className="sm:col-span-4">
-                                                    <input
-                                                      type="text"
-                                                      value={item.url}
-                                                      onChange={(e) => {
-                                                        const nextItems = [...(block.items || [])];
-                                                        nextItems[itIdx] = { ...nextItems[itIdx], url: e.target.value };
-                                                        updateReformSectionBlock(currentReform.id, secIdx, block.id, { items: nextItems });
-                                                      }}
-                                                      placeholder="URL link..."
-                                                      className="w-full px-2 py-1 rounded border border-gray-300 text-xs font-mono"
-                                                    />
-                                                  </div>
-                                                  <div className="sm:col-span-2">
-                                                    <input
-                                                      type="text"
-                                                      value={item.tag}
-                                                      onChange={(e) => {
-                                                        const nextItems = [...(block.items || [])];
-                                                        nextItems[itIdx] = { ...nextItems[itIdx], tag: e.target.value };
-                                                        updateReformSectionBlock(currentReform.id, secIdx, block.id, { items: nextItems });
-                                                      }}
-                                                      placeholder="Tag (PDF/Video)..."
-                                                      className="w-full px-2 py-1 rounded border border-gray-300 text-xs"
-                                                    />
-                                                  </div>
-                                                  <div className="sm:col-span-1 flex justify-end">
+                                              <div className="space-y-2.5">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                  <label className="text-[11px] font-bold uppercase text-gray-600">
+                                                    Các Mục Tài Liệu / File / Link ({block.items?.length || 0})
+                                                  </label>
+                                                  <div className="flex flex-wrap items-center gap-1.5">
+                                                    <label
+                                                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer ${
+                                                        isBatchUploading
+                                                          ? "bg-amber-100 text-amber-900 border border-amber-300 cursor-wait"
+                                                          : "bg-[#8B1A1A] hover:bg-[#6e1414] text-white"
+                                                      }`}
+                                                      title="Tải thẳng file PDF, Ảnh (PNG/JPG), Video (MP4) hoặc Word/PPT lên Supabase Cloud"
+                                                    >
+                                                      {isBatchUploading ? (
+                                                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                                      ) : (
+                                                        <Upload className="w-3.5 h-3.5" />
+                                                      )}
+                                                      <span>{isBatchUploading ? "Đang tải lên Cloud..." : "Tải File (PDF / Ảnh / Video)"}</span>
+                                                      <input
+                                                        type="file"
+                                                        multiple
+                                                        disabled={isBatchUploading}
+                                                        accept=".pdf,image/*,video/*,.doc,.docx,.ppt,.pptx,.xls,.xlsx"
+                                                        className="hidden"
+                                                        onChange={(e) => {
+                                                          if (e.target.files?.length) {
+                                                            handleUploadResourceFiles(e.target.files, null);
+                                                            e.target.value = "";
+                                                          }
+                                                        }}
+                                                      />
+                                                    </label>
+
                                                     <button
                                                       type="button"
                                                       onClick={() => {
-                                                        const nextItems = (block.items || []).filter((_, i) => i !== itIdx);
-                                                        updateReformSectionBlock(currentReform.id, secIdx, block.id, { items: nextItems });
+                                                        const curItems = block.items || [];
+                                                        updateReformSectionBlock(currentReform.id, secIdx, block.id, {
+                                                          items: [
+                                                            ...curItems,
+                                                            { name: "Tài liệu học tập mới", type: "Tài liệu", url: "#", tag: "Mới" }
+                                                          ]
+                                                        });
                                                       }}
-                                                      className="p-1 rounded text-red-500 hover:bg-red-50"
-                                                      title="Xóa mục này"
+                                                      className="px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-700 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer"
                                                     >
-                                                      <Trash2 className="w-3.5 h-3.5" />
+                                                      <Plus className="w-3.5 h-3.5" />
+                                                      <span>Thêm Link</span>
                                                     </button>
                                                   </div>
                                                 </div>
-                                              ))}
+
+                                                {resourceUploadError && (
+                                                  <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[11px] flex items-center justify-between gap-2">
+                                                    <span className="flex items-center gap-1.5">
+                                                      <AlertCircle className="w-3.5 h-3.5 shrink-0 text-red-600" />
+                                                      <span>{resourceUploadError}</span>
+                                                    </span>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => setResourceUploadError(null)}
+                                                      className="text-red-600 hover:text-red-800 font-bold px-1 cursor-pointer"
+                                                    >
+                                                      <X className="w-3.5 h-3.5" />
+                                                    </button>
+                                                  </div>
+                                                )}
+
+                                                {(block.items || []).map((item, itIdx) => {
+                                                  const isRowUploading = uploadingResourceKey === `${block.id}-${itIdx}`;
+                                                  const isCloudStored = typeof item.url === "string" && item.url.includes("supabase");
+                                                  return (
+                                                    <div
+                                                      key={itIdx}
+                                                      className="p-3 bg-stone-50 rounded-xl border border-stone-200 space-y-2"
+                                                    >
+                                                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                                                        <div className="sm:col-span-4">
+                                                          <input
+                                                            type="text"
+                                                            value={item.name}
+                                                            onChange={(e) => {
+                                                              const nextItems = [...(block.items || [])];
+                                                              nextItems[itIdx] = { ...nextItems[itIdx], name: e.target.value };
+                                                              updateReformSectionBlock(currentReform.id, secIdx, block.id, { items: nextItems });
+                                                            }}
+                                                            placeholder="Tên tài liệu..."
+                                                            className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold focus:outline-none focus:border-[#8B1A1A]"
+                                                          />
+                                                        </div>
+                                                        <div className="sm:col-span-5 flex items-center gap-1.5">
+                                                          <input
+                                                            type="text"
+                                                            value={item.url}
+                                                            onChange={(e) => {
+                                                              const nextItems = [...(block.items || [])];
+                                                              nextItems[itIdx] = { ...nextItems[itIdx], url: e.target.value };
+                                                              updateReformSectionBlock(currentReform.id, secIdx, block.id, { items: nextItems });
+                                                            }}
+                                                            placeholder="Dán URL hoặc bấm Tải file..."
+                                                            className="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-mono focus:outline-none focus:border-[#8B1A1A]"
+                                                          />
+                                                          <label
+                                                            title="Tải file PDF, Ảnh hoặc Video từ máy lên Supabase"
+                                                            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 shrink-0 transition cursor-pointer ${
+                                                              isRowUploading
+                                                                ? "bg-amber-100 border-amber-300 text-amber-900 cursor-wait"
+                                                                : "bg-white hover:bg-amber-50 border-stone-300 hover:border-[#8B1A1A] text-[#0F2942]"
+                                                            }`}
+                                                          >
+                                                            {isRowUploading ? (
+                                                              <RefreshCw className="w-3 h-3 animate-spin" />
+                                                            ) : (
+                                                              <Upload className="w-3 h-3 text-[#8B1A1A]" />
+                                                            )}
+                                                            <span>{isRowUploading ? "Đang tải..." : "Tải file"}</span>
+                                                            <input
+                                                              type="file"
+                                                              disabled={isRowUploading}
+                                                              accept=".pdf,image/*,video/*,.doc,.docx,.ppt,.pptx,.xls,.xlsx"
+                                                              className="hidden"
+                                                              onChange={(e) => {
+                                                                if (e.target.files?.length) {
+                                                                  handleUploadResourceFiles(e.target.files, itIdx);
+                                                                  e.target.value = "";
+                                                                }
+                                                              }}
+                                                            />
+                                                          </label>
+                                                        </div>
+                                                        <div className="sm:col-span-2">
+                                                          <input
+                                                            type="text"
+                                                            value={item.tag}
+                                                            onChange={(e) => {
+                                                              const nextItems = [...(block.items || [])];
+                                                              nextItems[itIdx] = { ...nextItems[itIdx], tag: e.target.value };
+                                                              updateReformSectionBlock(currentReform.id, secIdx, block.id, { items: nextItems });
+                                                            }}
+                                                            placeholder="Tag (PDF/Video)..."
+                                                            className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs focus:outline-none focus:border-[#8B1A1A]"
+                                                          />
+                                                        </div>
+                                                        <div className="sm:col-span-1 flex items-center justify-end gap-1">
+                                                          {item.url && item.url !== "#" && (
+                                                            <a
+                                                              href={item.url}
+                                                              target="_blank"
+                                                              rel="noopener noreferrer"
+                                                              title="Mở xem thử tài liệu"
+                                                              className="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50"
+                                                            >
+                                                              <ExternalLink className="w-3.5 h-3.5" />
+                                                            </a>
+                                                          )}
+                                                          <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                              const nextItems = (block.items || []).filter((_, i) => i !== itIdx);
+                                                              updateReformSectionBlock(currentReform.id, secIdx, block.id, { items: nextItems });
+                                                            }}
+                                                            className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 cursor-pointer"
+                                                            title="Xóa mục này"
+                                                          >
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                          </button>
+                                                        </div>
+                                                      </div>
+                                                      {isCloudStored && (
+                                                        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-700">
+                                                          <CheckCircle2 className="w-3 h-3" />
+                                                          <span>Đã lưu trữ an toàn trên Supabase Cloud</span>
+                                                        </div>
+                                                      )}
+                                                    </div>
+                                                  );
+                                                })}
+                                              </div>
                                             </div>
-                                          </div>
-                                        )}
+                                          );
+                                        })()}
 
                                         {/* 8. EMBED GOOGLE FORM / EXTERNAL LINK BLOCK */}
                                         {block.type === "embed" && (
