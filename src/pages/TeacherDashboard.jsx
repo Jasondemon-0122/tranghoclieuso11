@@ -151,6 +151,7 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
     deleteClass,
     uploadClassRoster,
     fetchSiteDataFromSupabase,
+    subscribeToSiteDataSync,
     fetchStudentLogs,
     isSaveSuccess,
     activeMainTabId,
@@ -178,9 +179,14 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
   } = useAuthStore();
 
   useEffect(() => {
+    if (fetchSiteDataFromSupabase) {
+      fetchSiteDataFromSupabase({ silent: true, checkTimestampOnly: true });
+    }
     if (fetchUsersFromSupabase) {
       fetchUsersFromSupabase();
     }
+    const unsubscribeSync = typeof subscribeToSiteDataSync === "function" ? subscribeToSiteDataSync() : () => {};
+    return () => unsubscribeSync();
   }, []);
 
   const pendingTeachers = users.filter((u) => u.role === "teacher" && u.status === "pending_approval");

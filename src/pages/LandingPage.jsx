@@ -9,6 +9,7 @@ import UserAvatarMenu from "../components/common/UserAvatarMenu";
 import ComponentEditorModal from "../components/common/ComponentEditorModal";
 import GoogleSitesLiveToolbar from "../components/common/GoogleSitesLiveToolbar";
 import { FormattedText } from "../utils/richTextUtils";
+import { initVersionTracker, checkHasNewAppVersion } from "../utils/versionCheck";
 import { DEFAULT_TABS_CONFIG, DEFAULT_MAIN_TABS, getEmbedYoutubeUrl, getEmbedUrl, getEmbedPlatformInfo, extractIframeSrc } from "../data/lessonsData";
 import {
   Lock,
@@ -40,7 +41,8 @@ import {
   Box,
   BookOpen,
   MessageSquare,
-  Folder
+  Folder,
+  RefreshCw
 } from "lucide-react";
 import Model3DViewer from "../components/common/Model3DViewer";
 import OpenQuestionBlock from "../components/common/OpenQuestionBlock";
@@ -343,6 +345,7 @@ export default function LandingPage() {
     addStudentLog,
     fetchStudentLogs,
     fetchSiteDataFromSupabase,
+    subscribeToSiteDataSync,
     activeMainTabId,
     setActiveMainTabId,
     studentProgress,
@@ -401,16 +404,37 @@ export default function LandingPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // State cho Accordion FAQ
+  // State cho Accordion FAQ & thông báo phiên bản mới
   const [expandedFaqIndex, setExpandedFaqIndex] = useState(0);
+  const [hasNewVersion, setHasNewVersion] = useState(false);
 
-  // Tự động kéo học liệu & phản hồi mới nhất từ Supabase Cloud khi vào trang (hỗ trợ Vercel đa thiết bị)
+  // Tự động kéo học liệu & phản hồi mới nhất từ Supabase Cloud + lắng nghe realtime đa thiết bị
   useEffect(() => {
     fetchSiteDataFromSupabase();
     fetchStudentLogs();
     if (fetchUsersFromSupabase) {
       fetchUsersFromSupabase();
     }
+    const unsubscribeSync = typeof subscribeToSiteDataSync === "function" ? subscribeToSiteDataSync() : () => {};
+
+    initVersionTracker();
+    const runVersionCheck = async () => {
+      const outdated = await checkHasNewAppVersion();
+      if (outdated) setHasNewVersion(true);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        runVersionCheck();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    const versionTimer = setInterval(runVersionCheck, 180000);
+
+    return () => {
+      unsubscribeSync();
+      document.removeEventListener("visibilitychange", handleVisibility);
+      clearInterval(versionTimer);
+    };
   }, []);
 
   // Theo dõi vị trí cuộn trang để làm sáng nút điều hướng bên phải
@@ -3095,6 +3119,26 @@ export default function LandingPage() {
           </div>
         </div>
       </footer>
+
+      {/* ================= THÔNG BÁO PHIÊN BẢN MỚI (CHỐNG CACHE CŨ TRÊN TRÌNH DUYỆT) ================= */}
+      {hasNewVersion && (
+        <div className="fixed bottom-4 right-4 z-[80] max-w-sm bg-[#0F2942] text-white px-4 py-3 rounded-2xl shadow-2xl border border-amber-400/60 flex items-center gap-3 animate-in slide-in-from-bottom-4">
+          <div className="w-9 h-9 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0">
+            <RefreshCw className="w-4 h-4 animate-spin" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold text-amber-200">Đã có phiên bản cập nhật mới</p>
+            <p className="text-[11px] text-slate-300">Bấm cập nhật để đồng bộ giao diện & tính năng mới nhất.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-bold shrink-0 cursor-pointer transition"
+          >
+            Cập nhật
+          </button>
+        </div>
+      )}
 
       {/* ================= MODAL KHẢO SÁT & ĐỌC TƯ LIỆU BÀI HỌC ================= */}
       {selectedReform && (

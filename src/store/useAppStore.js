@@ -228,6 +228,10 @@ export const useAppStore = create((set, get) => ({
   cloudSyncStatus: "idle", // 'idle' | 'syncing' | 'synced' | 'pending_setup' | 'offline' | 'error'
   lastSyncedAt: null,
   cloudSyncError: null,
+  _syncTimer: null,
+  _lastFetchCheckAt: 0,
+  _syncSubscribers: 0,
+  _syncCleanup: null,
 
   setIsLiveEditMode: (val) => set({ isLiveEditMode: val }),
   setActiveMainTabId: (tabId) => set({ activeMainTabId: tabId }),
@@ -254,6 +258,10 @@ export const useAppStore = create((set, get) => ({
 
   // Đồng bộ toàn bộ dữ liệu CMS & Nguồn học liệu lên Supabase Cloud
   syncToSupabase: async (isManual = false) => {
+    if (get()._syncTimer) {
+      clearTimeout(get()._syncTimer);
+      set({ _syncTimer: null });
+    }
     if (!isSupabaseConfigured) {
       set({
         cloudSyncStatus: "offline",
@@ -312,9 +320,10 @@ export const useAppStore = create((set, get) => ({
         return { success: false, error: error.message };
       }
 
+      const persistedUpdatedAt = data?.[0]?.updated_at || nowIso;
       set({
         cloudSyncStatus: "synced",
-        lastSyncedAt: nowIso,
+        lastSyncedAt: persistedUpdatedAt,
         cloudSyncError: null
       });
       return { success: true };
@@ -328,12 +337,91 @@ export const useAppStore = create((set, get) => ({
     }
   },
 
-  // Tải cấu hình & nguồn học liệu mới nhất từ Supabase Cloud về khi mở trang
-  fetchSiteDataFromSupabase: async () => {
-    // Khôi phục bản đầy đủ từ IndexedDB trước (nếu có mô hình 3D hoặc ảnh lớn vượt 5MB localStorage)
-    const idbSiteData = await loadSiteDataFromIdb();
-    if (idbSiteData && typeof idbSiteData === "object") {
-      set({ siteData: { ...LANDING_PAGE_DATA, ...idbSiteData } });
+  // Áp dụng dữ liệu bản ghi site_settings mới nhất từ Supabase vào store local
+  _applyRemoteSiteSettingsRow: (data) => {
+    if (!data || typeof data !== "object") return;
+    if (data.site_data && typeof data.site_data === "object") {
+      const remote = data.site_data;
+      const mergedReforms = (remote.reformsList || LANDING_PAGE_DATA.reformsList).map((ref) => {
+        const defaultRef = LANDING_PAGE_DATA.reformsList.find((r) => r.id === ref.id);
+        if (!defaultRef) return ref;
+        const mergedSections = (ref.sections || defaultRef.sections || []).map((sec, idx) => {
+          const defSec = defaultRef.sections?.[idx];
+          if ((!sec.blocks || sec.blocks.length === 0) && defSec?.blocks) {
+            return { ...sec, id: sec.id || defSec.id, blocks: defSec.blocks };
+          }
+          return sec;
+        });
+        return {
+          ...defaultRef,
+          ...ref,
+          sections: mergedSections
+        };
+      });
+
+      const merged = {
+        ...LANDING_PAGE_DATA,
+        ...remote,
+        projectTitle: data.site_title || remote.projectTitle || LANDING_PAGE_DATA.projectTitle,
+        logoUrl: data.logo_url || remote.logoUrl || LANDING_PAGE_DATA.logoUrl,
+        heroBannerUrl: data.hero_banner_url || remote.heroBannerUrl || LANDING_PAGE_DATA.heroBannerUrl,
+        mainTabs: remote.mainTabs || LANDING_PAGE_DATA.mainTabs || DEFAULT_MAIN_TABS,
+        tabsConfig: remote.tabsConfig || LANDING_PAGE_DATA.tabsConfig || DEFAULT_TABS_CONFIG,
+        reformsList: mergedReforms,
+        customBlocks: remote.customBlocks || DEFAULT_CUSTOM_BLOCKS
+      };
+
+      if (remote.classesList && Array.isArray(remote.classesList)) {
+        const cleanedClasses = remote.classesList
+          .filter((cls) => !isMockClass(cls))
+          .map((cls) => ({
+            ...cls,
+            students: (cls.students || []).filter(
+              (s) => !s.email?.includes("@daiviet.edu.vn") && !String(s.id || "").includes("demo")
+            )
+          }));
+        localStorage.setItem(STORAGE_CLASSES_KEY, JSON.stringify(cleanedClasses));
+        set({ classesList: cleanedClasses });
+      } else {
+        const localClean = loadClassesFromStorage();
+        set({ classesList: localClean });
+      }
+      persistSiteDataLocally(merged);
+      set({
+        siteData: merged,
+        cloudSyncStatus: "synced",
+        lastSyncedAt: data.updated_at || new Date().toISOString(),
+        cloudSyncError: null
+      });
+    } else {
+      // data.site_data chưa có giá trị, chỉ cập nhật 3 trường cơ bản nếu khác
+      const current = get().siteData;
+      const partial = {};
+      if (data.site_title && data.site_title !== current.projectTitle) partial.projectTitle = data.site_title;
+      if (data.logo_url && data.logo_url !== current.logoUrl) partial.logoUrl = data.logo_url;
+      if (data.hero_banner_url && data.hero_banner_url !== current.heroBannerUrl) partial.heroBannerUrl = data.hero_banner_url;
+
+      if (Object.keys(partial).length > 0) {
+        const updated = { ...current, ...partial };
+        set({ siteData: updated });
+        persistSiteDataLocally(updated);
+      }
+
+      set({
+        cloudSyncStatus: "pending_setup",
+        lastSyncedAt: data.updated_at || new Date().toISOString()
+      });
+    }
+  },
+
+  // Tải cấu hình & nguồn học liệu mới nhất từ Supabase Cloud về khi mở trang hoặc khi có thay đổi
+  fetchSiteDataFromSupabase: async ({ silent = false, checkTimestampOnly = false } = {}) => {
+    // Khôi phục bản đầy đủ từ IndexedDB trước ở lần tải đầu tiên (nếu có mô hình 3D hoặc ảnh lớn vượt 5MB localStorage)
+    if (!silent && get().cloudSyncStatus === "idle") {
+      const idbSiteData = await loadSiteDataFromIdb();
+      if (idbSiteData && typeof idbSiteData === "object") {
+        set({ siteData: { ...LANDING_PAGE_DATA, ...idbSiteData } });
+      }
     }
 
     if (!isSupabaseConfigured) {
@@ -341,7 +429,26 @@ export const useAppStore = create((set, get) => ({
       return;
     }
 
+    // Nếu đang có thay đổi local chờ debounce lên cloud, không ghi đè mất công chỉnh sửa hiện tại
+    if (get()._syncTimer) {
+      return;
+    }
+
+    set({ _lastFetchCheckAt: Date.now() });
+
     try {
+      if (checkTimestampOnly && get().lastSyncedAt) {
+        const { data: meta, error: metaErr } = await supabase
+          .from("site_settings")
+          .select("updated_at")
+          .eq("id", 1)
+          .maybeSingle();
+
+        if (!metaErr && meta?.updated_at && meta.updated_at === get().lastSyncedAt) {
+          return;
+        }
+      }
+
       const { data, error } = await supabase
         .from("site_settings")
         .select("*")
@@ -350,88 +457,99 @@ export const useAppStore = create((set, get) => ({
 
       if (error) {
         console.warn("Không thể fetch site_settings từ Supabase Cloud:", error.message);
-        set({ cloudSyncStatus: "offline" });
+        if (!silent) set({ cloudSyncStatus: "offline" });
         return;
       }
 
       if (data) {
-        if (data.site_data && typeof data.site_data === "object") {
-          const remote = data.site_data;
-          const mergedReforms = (remote.reformsList || LANDING_PAGE_DATA.reformsList).map((ref) => {
-            const defaultRef = LANDING_PAGE_DATA.reformsList.find((r) => r.id === ref.id);
-            if (!defaultRef) return ref;
-            const mergedSections = (ref.sections || defaultRef.sections || []).map((sec, idx) => {
-              const defSec = defaultRef.sections?.[idx];
-              if ((!sec.blocks || sec.blocks.length === 0) && defSec?.blocks) {
-                return { ...sec, id: sec.id || defSec.id, blocks: defSec.blocks };
-              }
-              return sec;
-            });
-            return {
-              ...defaultRef,
-              ...ref,
-              sections: mergedSections
-            };
-          });
-
-          const merged = {
-            ...LANDING_PAGE_DATA,
-            ...remote,
-            projectTitle: data.site_title || remote.projectTitle || LANDING_PAGE_DATA.projectTitle,
-            logoUrl: data.logo_url || remote.logoUrl || LANDING_PAGE_DATA.logoUrl,
-            heroBannerUrl: data.hero_banner_url || remote.heroBannerUrl || LANDING_PAGE_DATA.heroBannerUrl,
-            mainTabs: remote.mainTabs || LANDING_PAGE_DATA.mainTabs || DEFAULT_MAIN_TABS,
-            tabsConfig: remote.tabsConfig || LANDING_PAGE_DATA.tabsConfig || DEFAULT_TABS_CONFIG,
-            reformsList: mergedReforms,
-            customBlocks: remote.customBlocks || DEFAULT_CUSTOM_BLOCKS
-          };
-
-          if (remote.classesList && Array.isArray(remote.classesList)) {
-            const cleanedClasses = remote.classesList
-              .filter((cls) => !isMockClass(cls))
-              .map((cls) => ({
-                ...cls,
-                students: (cls.students || []).filter(
-                  (s) => !s.email?.includes("@daiviet.edu.vn") && !String(s.id || "").includes("demo")
-                )
-              }));
-            localStorage.setItem(STORAGE_CLASSES_KEY, JSON.stringify(cleanedClasses));
-            set({ classesList: cleanedClasses });
-          } else {
-            const localClean = loadClassesFromStorage();
-            set({ classesList: localClean });
-          }
-          persistSiteDataLocally(merged);
-          set({
-            siteData: merged,
-            cloudSyncStatus: "synced",
-            lastSyncedAt: data.updated_at || new Date().toISOString(),
-            cloudSyncError: null
-          });
-        } else {
-          // data.site_data chưa có giá trị, chỉ cập nhật 3 trường cơ bản nếu khác
-          const current = get().siteData;
-          const partial = {};
-          if (data.site_title && data.site_title !== current.projectTitle) partial.projectTitle = data.site_title;
-          if (data.logo_url && data.logo_url !== current.logoUrl) partial.logoUrl = data.logo_url;
-          if (data.hero_banner_url && data.hero_banner_url !== current.heroBannerUrl) partial.heroBannerUrl = data.hero_banner_url;
-
-          if (Object.keys(partial).length > 0) {
-            const updated = { ...current, ...partial };
-            set({ siteData: updated });
-            persistSiteDataLocally(updated);
-          }
-
-          set({
-            cloudSyncStatus: "pending_setup",
-            lastSyncedAt: data.updated_at || new Date().toISOString()
-          });
-        }
+        if (get()._syncTimer) return;
+        get()._applyRemoteSiteSettingsRow(data);
       }
     } catch (err) {
       console.warn("Lỗi fetch siteData từ Supabase:", err);
-      set({ cloudSyncStatus: "offline" });
+      if (!silent) set({ cloudSyncStatus: "offline" });
     }
+  },
+
+  // Đăng ký đồng bộ tự động đa thiết bị (Realtime + Tab Focus + Polling nhẹ 25s + Flush khi đóng tab)
+  subscribeToSiteDataSync: () => {
+    const nextCount = (get()._syncSubscribers || 0) + 1;
+    set({ _syncSubscribers: nextCount });
+
+    if (nextCount === 1 && typeof window !== "undefined") {
+      let channel = null;
+      if (isSupabaseConfigured && typeof supabase.channel === "function") {
+        channel = supabase
+          .channel("site_settings_live_sync")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "site_settings", filter: "id=eq.1" },
+            (payload) => {
+              const row = payload?.new;
+              if (!row || get()._syncTimer) return;
+              if (row.updated_at && row.updated_at === get().lastSyncedAt) return;
+              get()._applyRemoteSiteSettingsRow(row);
+            }
+          )
+          .subscribe();
+      }
+
+      const triggerSilentCheck = () => {
+        if (Date.now() - (get()._lastFetchCheckAt || 0) < 3000) return;
+        get().fetchSiteDataFromSupabase({ silent: true, checkTimestampOnly: true });
+      };
+
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === "hidden") {
+          if (get()._syncTimer) {
+            get().syncToSupabase(false);
+          }
+        } else if (document.visibilityState === "visible") {
+          triggerSilentCheck();
+        }
+      };
+
+      const handleFocus = () => {
+        triggerSilentCheck();
+      };
+
+      const handleBeforeUnload = () => {
+        if (get()._syncTimer) {
+          get().syncToSupabase(false);
+        }
+      };
+
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+      window.addEventListener("focus", handleFocus);
+      window.addEventListener("beforeunload", handleBeforeUnload);
+
+      const pollTimer = setInterval(() => {
+        if (document.visibilityState === "visible") {
+          get().fetchSiteDataFromSupabase({ silent: true, checkTimestampOnly: true });
+        }
+      }, 25000);
+
+      set({
+        _syncCleanup: () => {
+          document.removeEventListener("visibilitychange", handleVisibilityChange);
+          window.removeEventListener("focus", handleFocus);
+          window.removeEventListener("beforeunload", handleBeforeUnload);
+          clearInterval(pollTimer);
+          if (channel && typeof supabase.removeChannel === "function") {
+            supabase.removeChannel(channel);
+          }
+        }
+      });
+    }
+
+    return () => {
+      const remaining = Math.max(0, (get()._syncSubscribers || 1) - 1);
+      set({ _syncSubscribers: remaining });
+      if (remaining === 0 && typeof get()._syncCleanup === "function") {
+        get()._syncCleanup();
+        set({ _syncCleanup: null });
+      }
+    };
   },
 
   // ================= 2. QUẢN LÝ CÁC TAB NỘI DUNG CHÍNH (MAIN TABS: HOME, HỒ QUÝ LY, LÊ THÁNH TÔNG...) =================
