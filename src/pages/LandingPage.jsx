@@ -8,7 +8,7 @@ import AuthModal from "../components/common/AuthModal";
 import UserAvatarMenu from "../components/common/UserAvatarMenu";
 import ComponentEditorModal from "../components/common/ComponentEditorModal";
 import GoogleSitesLiveToolbar from "../components/common/GoogleSitesLiveToolbar";
-import { FormattedText } from "../utils/richTextUtils";
+import { FormattedText, stripRichHtml } from "../utils/richTextUtils";
 import { initVersionTracker, checkHasNewAppVersion } from "../utils/versionCheck";
 import { DEFAULT_TABS_CONFIG, DEFAULT_MAIN_TABS, getEmbedYoutubeUrl, getEmbedUrl, getEmbedPlatformInfo, extractIframeSrc } from "../data/lessonsData";
 import {
@@ -670,7 +670,7 @@ export default function LandingPage() {
                       }`}
                     >
                       <TabIcon className="w-3.5 h-3.5" />
-                      <span>{tab.title}</span>
+                      <span>{stripRichHtml(tab.title)}</span>
                       {!currentUser && tab.id !== "home" && (
                         <Lock className="w-3 h-3 text-amber-300/90 shrink-0" title="Yêu cầu đăng nhập để xem nội dung" />
                       )}
@@ -728,7 +728,7 @@ export default function LandingPage() {
                       : "bg-white/10 text-white hover:bg-white/20"
                   }`}
                 >
-                  <span>{tab.title}</span>
+                  <span>{stripRichHtml(tab.title)}</span>
                   {!currentUser && tab.id !== "home" && (
                     <Lock className="w-2.5 h-2.5 text-amber-300/90 shrink-0" />
                   )}
@@ -1044,7 +1044,7 @@ export default function LandingPage() {
                             {/* Huy hiệu thời kỳ */}
                             <div className="absolute top-3 right-3 backdrop-blur-md bg-black/75 text-amber-300 text-[11px] px-2.5 py-1 rounded-full flex items-center gap-1.5 font-bold shadow-lg border border-amber-400/40 z-10">
                               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                              <span>{reform.period}</span>
+                              <FormattedText as="span" text={reform.period} />
                             </div>
 
                             {/* Huy hiệu loại Media */}
@@ -1076,17 +1076,17 @@ export default function LandingPage() {
                                 color: reform.titleColor || "#8B1A1A"
                               }}
                             >
-                              {reform.title}
+                              <FormattedText as="span" text={reform.title} />
                             </h3>
-                            <p
+                            <FormattedText
+                              as="div"
+                              text={reform.summary}
                               className="text-sm leading-relaxed line-clamp-3"
                               style={{
-                                fontFamily: getFontFamilyCss(reform.descFont || siteData.descFont),
-                                color: reform.descColor || "#0F2942"
+                                fontFamily: getFontFamilyCss(reform.summaryFont || reform.descFont || siteData.descFont),
+                                color: reform.summaryColor || reform.descColor || "#0F2942"
                               }}
-                            >
-                              {reform.summary}
-                            </p>
+                            />
                           </div>
                         </div>
                       ) : reform.displayMode === "overlay" ? (
@@ -1121,7 +1121,7 @@ export default function LandingPage() {
                           {/* Huy hiệu thời kỳ góc trên */}
                           <div className="absolute top-3 right-3 z-10 backdrop-blur-md bg-black/75 text-amber-300 text-xs px-3 py-1 rounded-full flex items-center gap-1.5 font-bold shadow-lg border border-amber-400/40">
                             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                            <span>{reform.period}</span>
+                            <FormattedText as="span" text={reform.period} />
                           </div>
 
                           {/* Huy hiệu loại Media */}
@@ -1144,21 +1144,21 @@ export default function LandingPage() {
                                 fontFamily: getFontFamilyCss(reform.titleFont || siteData.headingFont)
                               }}
                             >
-                              {reform.title}
+                              <FormattedText as="span" text={reform.title} />
                             </h3>
                             {reform.overlayText && (
                               <p className="text-amber-300 font-serif italic text-xs drop-shadow border-l-2 border-amber-400 pl-2">
-                                “{reform.overlayText}”
+                                “<FormattedText as="span" text={reform.overlayText} />”
                               </p>
                             )}
-                            <p
+                            <FormattedText
+                              as="div"
+                              text={reform.summary}
                               className="text-xs sm:text-sm text-stone-200 leading-relaxed line-clamp-2"
                               style={{
-                                fontFamily: getFontFamilyCss(reform.descFont || siteData.descFont)
+                                fontFamily: getFontFamilyCss(reform.summaryFont || reform.descFont || siteData.descFont)
                               }}
-                            >
-                              {reform.summary}
-                            </p>
+                            />
                           </div>
                         </div>
                       ) : (
@@ -1192,7 +1192,7 @@ export default function LandingPage() {
                             {/* Huy hiệu thế kỷ / niên đại */}
                             <div className="absolute top-3 right-3 backdrop-blur-md bg-black/70 text-amber-300 text-xs px-3 py-1 rounded-full flex items-center gap-1.5 font-bold shadow-lg border border-amber-400/30 z-10">
                               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                              <span>{reform.period}</span>
+                              <FormattedText as="span" text={reform.period} />
                             </div>
 
                             {/* Huy hiệu loại Media */}
@@ -1216,17 +1216,17 @@ export default function LandingPage() {
                                 color: reform.titleColor || "#8B1A1A"
                               }}
                             >
-                              {reform.title}
+                              <FormattedText as="span" text={reform.title} />
                             </h3>
-                            <p
+                            <FormattedText
+                              as="div"
+                              text={reform.summary}
                               className="text-sm leading-relaxed line-clamp-3"
                               style={{
-                                fontFamily: getFontFamilyCss(reform.descFont || siteData.descFont),
-                                color: reform.descColor || "#0F2942"
+                                fontFamily: getFontFamilyCss(reform.summaryFont || reform.descFont || siteData.descFont),
+                                color: reform.summaryColor || reform.descColor || "#0F2942"
                               }}
-                            >
-                              {reform.summary}
-                            </p>
+                            />
                           </div>
                         </div>
                       )}
@@ -2311,7 +2311,7 @@ export default function LandingPage() {
                     <span>Trang Chủ</span>
                   </button>
                   <span className="text-stone-300">/</span>
-                  <span style={{ color: tabTypo.headingColor || "#8B1A1A" }}>{currentTab.title}</span>
+                  <span style={{ color: tabTypo.headingColor || "#8B1A1A" }}>{stripRichHtml(currentTab.title)}</span>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -2471,19 +2471,19 @@ export default function LandingPage() {
                               <div className="space-y-1.5 max-w-2xl">
                                 <div className="flex items-center gap-2">
                                   <span className="bg-amber-400 text-[#0F2942] text-[10px] sm:text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full shadow-sm">
-                                    {currentReform.period || "Chuyên đề lịch sử"}
+                                    <FormattedText as="span" text={currentReform.period || "Chuyên đề lịch sử"} />
                                   </span>
                                   {currentReform.tag && (
                                     <span className="bg-black/60 text-white border border-white/25 text-[10px] sm:text-xs font-semibold px-2.5 py-0.5 rounded-full backdrop-blur-xs">
-                                      {currentReform.tag}
+                                      <FormattedText as="span" text={currentReform.tag} />
                                     </span>
                                   )}
                                 </div>
                                 <h1
                                   className="font-bold uppercase tracking-wide text-2xl sm:text-4xl text-white drop-shadow-lg leading-tight"
-                                  style={{ fontFamily: getFontFamilyCss(tabTypo.headingFont) }}
+                                  style={{ fontFamily: getFontFamilyCss(currentReform.titleFont || tabTypo.headingFont) }}
                                 >
-                                  {currentReform.title}
+                                  <FormattedText as="span" text={currentReform.title} />
                                 </h1>
                                 {currentReform.overlayText && (
                                   <p className="text-amber-200 text-xs sm:text-base font-serif italic drop-shadow-md">
@@ -2557,30 +2557,30 @@ export default function LandingPage() {
                         <div className="relative z-10 max-w-2xl space-y-4 text-white">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="bg-amber-400 text-[#0F2942] text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full shadow-sm">
-                              {currentReform.period || "Chuyên đề lịch sử"}
+                              <FormattedText as="span" text={currentReform.period || "Chuyên đề lịch sử"} />
                             </span>
                             {currentReform.tag && (
                               <span className="bg-white/20 text-white border border-white/30 text-xs font-semibold px-3 py-1 rounded-full backdrop-blur-sm">
-                                {currentReform.tag}
+                                <FormattedText as="span" text={currentReform.tag} />
                               </span>
                             )}
                           </div>
 
                           <h1
                             className="font-bold uppercase tracking-wide leading-tight text-2xl sm:text-4xl text-amber-300 drop-shadow-md"
-                            style={{ fontFamily: getFontFamilyCss(tabTypo.headingFont) }}
+                            style={{ fontFamily: getFontFamilyCss(currentReform.titleFont || tabTypo.headingFont) }}
                           >
-                            {currentReform.title}
+                            <FormattedText as="span" text={currentReform.title} />
                           </h1>
 
                           <div className="w-20 h-1 bg-gradient-to-r from-amber-400 via-red-500 to-amber-400 rounded-full" />
 
-                          <p
+                          <FormattedText
+                            as="div"
+                            text={currentReform.overlayText || currentReform.summary}
                             className="leading-relaxed text-justify text-white/90 text-sm sm:text-base whitespace-pre-line"
-                            style={{ fontFamily: getFontFamilyCss(tabTypo.descFont) }}
-                          >
-                            {currentReform.overlayText || currentReform.summary}
-                          </p>
+                            style={{ fontFamily: getFontFamilyCss(currentReform.summaryFont || tabTypo.descFont) }}
+                          />
                         </div>
                       </div>
                     );
@@ -2616,7 +2616,7 @@ export default function LandingPage() {
                             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent pointer-events-none" />
                             <div className="absolute bottom-3 inset-x-3 text-center pointer-events-none">
                               <span className="text-white text-xs font-bold uppercase tracking-wider block">
-                                {currentReform.title}
+                                {stripRichHtml(currentReform.title)}
                               </span>
                               {currentReform.overlayText && (
                                 <span className="text-amber-300 text-[11px] font-serif italic block mt-0.5">
@@ -2976,7 +2976,7 @@ export default function LandingPage() {
                         >
                           <div>
                             <label className="block text-xs font-bold uppercase text-gray-700 mb-2">
-                              1. Em tự đánh giá mức độ hiểu bài về chuyên đề {currentReform.title}:
+                              1. Em tự đánh giá mức độ hiểu bài về chuyên đề {stripRichHtml(currentReform.title)}:
                             </label>
                             <div className="grid grid-cols-3 gap-2.5 text-xs font-bold">
                               <button
@@ -3024,7 +3024,7 @@ export default function LandingPage() {
                               required
                               value={interestNote}
                               onChange={(e) => setInterestNote(e.target.value)}
-                              placeholder={`Ví dụ: Em muốn tìm hiểu rõ hơn về tính thực tiễn trong cải cách của ${currentReform.title}...`}
+                              placeholder={`Ví dụ: Em muốn tìm hiểu rõ hơn về tính thực tiễn trong cải cách của ${stripRichHtml(currentReform.title)}...`}
                               className="w-full rounded-xl border border-gray-300 p-3 text-xs sm:text-sm focus:outline-none focus:border-[#8B1A1A]"
                             />
                           </div>
@@ -3147,10 +3147,10 @@ export default function LandingPage() {
             <div className="flex items-start justify-between mb-3 pb-2 border-b border-stone-200">
               <div>
                 <span className="text-xs font-bold uppercase text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
-                  {selectedReform.period}
+                  <FormattedText as="span" text={selectedReform.period} />
                 </span>
                 <h3 className="font-montserrat font-black text-xl text-[#8B1A1A] uppercase mt-1">
-                  Chuyên Đề: {selectedReform.title}
+                  Chuyên Đề: <FormattedText as="span" text={selectedReform.title} />
                 </h3>
               </div>
               <button
@@ -3164,7 +3164,7 @@ export default function LandingPage() {
             {/* Tóm tắt tư liệu */}
             <div className="mb-4 bg-stone-50 p-4 rounded-xl border border-stone-200 text-xs sm:text-sm text-gray-700 leading-relaxed">
               <p className="font-semibold text-[#0F2942] mb-1">Tóm tắt tư liệu trọng tâm:</p>
-              <p>{selectedReform.summary}</p>
+              <FormattedText as="div" text={selectedReform.summary} />
             </div>
 
             {!submittedNote ? (
@@ -3218,7 +3218,7 @@ export default function LandingPage() {
                     rows="3"
                     value={interestNote}
                     onChange={(e) => setInterestNote(e.target.value)}
-                    placeholder={`Ví dụ: Em muốn tìm hiểu sâu hơn về cải cách tiền giấy của ${selectedReform.title}...`}
+                    placeholder={`Ví dụ: Em muốn tìm hiểu sâu hơn về cải cách tiền giấy của ${stripRichHtml(selectedReform.title)}...`}
                     className="w-full rounded-lg border border-gray-300 p-3 text-xs sm:text-sm focus:outline-none focus:border-[#8B1A1A]"
                     required
                   />

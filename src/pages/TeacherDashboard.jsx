@@ -1697,12 +1697,12 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                               }`}
                             >
                               <TabIcon className={`w-3.5 h-3.5 ${isActive ? "text-[#0F2942]" : "text-amber-300"}`} />
-                              <span>{tab.title}</span>
+                              <span>{stripRichHtml(tab.title)}</span>
                               {periodTag && (
                                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-sans font-semibold lowercase ${
                                   isActive ? "bg-amber-600/25 text-[#0F2942]" : "bg-white/15 text-amber-200"
                                 }`}>
-                                  {periodTag.replace("Thế kỷ ", "TK ")}
+                                  {stripRichHtml(periodTag).replace("Thế kỷ ", "TK ")}
                                 </span>
                               )}
                               {tab.visible === false && (
@@ -3381,12 +3381,12 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="font-montserrat font-black text-lg text-[#0F2942] uppercase tracking-wide truncate">
-                                  {currentMainTab.title}
+                                  {stripRichHtml(currentMainTab.title)}
                                 </h2>
                                 <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                                  {currentReform.period || "Chuyên đề"}
+                                  {stripRichHtml(currentReform.period || "Chuyên đề")}
                                 </span>
-                                <UiTooltip content={currentMainTab.subtitle || currentReform.summary || "Biên soạn nội dung, phông chữ & cấu trúc cho chuyên đề này"}>
+                                <UiTooltip content={stripRichHtml(currentMainTab.subtitle || currentReform.summary || "") || "Biên soạn nội dung, phông chữ & cấu trúc cho chuyên đề này"}>
                                   <span
                                     tabIndex={0}
                                     className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-stone-100 hover:bg-amber-100 text-stone-500 hover:text-[#8B1A1A] transition cursor-help"
@@ -4099,7 +4099,7 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                     Mục {(secIdx >= 0 ? secIdx : 0) + 2}
                                   </span>
                                   <h3 className="font-montserrat font-bold text-base sm:text-lg text-[#0F2942]">
-                                    {sec.title || defaultTitle}
+                                    {stripRichHtml(sec.title || defaultTitle)}
                                   </h3>
 
                                   {defaultSubtitle && (
