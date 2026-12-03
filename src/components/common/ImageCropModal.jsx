@@ -11,7 +11,8 @@ import {
   X,
   Maximize2,
   Grid,
-  Info
+  Info,
+  Scan
 } from "lucide-react";
 import UiTooltip from "./Tooltip";
 
@@ -21,7 +22,8 @@ export default function ImageCropModal({
   imageUrl,
   currentObjectPosition = "50% 50%",
   onApplyPosition,
-  onApplyCroppedImage
+  onApplyCroppedImage,
+  onApplyAspectMode
 }) {
   if (!isOpen || !imageUrl) return null;
 
@@ -37,10 +39,11 @@ export default function ImageCropModal({
     }
   })();
 
-  const [aspectRatio, setAspectRatio] = useState("16:9"); // '16:9' | '21:9' | '3:4' | '1:1'
+  const [aspectRatio, setAspectRatio] = useState("fit"); // 'fit' | '21:9' | '16:9' | '4:3' | '3:4' | '9:16' | '1:1'
+  const [naturalDims, setNaturalDims] = useState(null); // { w, h, label }
   const [posX, setPosX] = useState(initialPos.x); // 0 -> 100%
   const [posY, setPosY] = useState(initialPos.y); // 0 -> 100%
-  const [zoom, setZoom] = useState(1); // 1 -> 3x
+  const [zoom, setZoom] = useState(1); // 0.5 -> 3x
   const [showGrid, setShowGrid] = useState(true);
 
   // Kéo thả chuột để căn chỉnh vị trí (Drag to pan)
@@ -89,44 +92,60 @@ export default function ImageCropModal({
     img.onload = () => {
       try {
         const canvas = document.createElement("canvas");
+        const srcW = img.naturalWidth;
+        const srcH = img.naturalHeight;
         let targetW = 1200;
         let targetH = 675; // 16:9
 
-        if (aspectRatio === "21:9") {
+        if (aspectRatio === "fit") {
+          const maxEdge = 1600;
+          const scale = Math.min(1, maxEdge / Math.max(srcW, srcH));
+          targetW = Math.max(1, Math.round(srcW * scale));
+          targetH = Math.max(1, Math.round(srcH * scale));
+        } else if (aspectRatio === "21:9") {
           targetW = 1260;
           targetH = 540;
+        } else if (aspectRatio === "4:3") {
+          targetW = 1200;
+          targetH = 900;
         } else if (aspectRatio === "3:4") {
-          targetW = 600;
-          targetH = 800;
+          targetW = 900;
+          targetH = 1200;
+        } else if (aspectRatio === "9:16") {
+          targetW = 720;
+          targetH = 1280;
         } else if (aspectRatio === "1:1") {
-          targetW = 800;
-          targetH = 800;
+          targetW = 900;
+          targetH = 900;
         }
 
         canvas.width = targetW;
         canvas.height = targetH;
         const ctx = canvas.getContext("2d");
 
-        const srcW = img.naturalWidth;
-        const srcH = img.naturalHeight;
-        const targetAspect = targetW / targetH;
-        const srcAspect = srcW / srcH;
-
-        let drawW, drawH;
-        if (srcAspect > targetAspect) {
-          drawH = srcH / zoom;
-          drawW = drawH * targetAspect;
+        if (aspectRatio === "fit") {
+          ctx.drawImage(img, 0, 0, srcW, srcH, 0, 0, targetW, targetH);
         } else {
-          drawW = srcW / zoom;
-          drawH = drawW / targetAspect;
+          const targetAspect = targetW / targetH;
+          const srcAspect = srcW / srcH;
+
+          let drawW, drawH;
+          if (srcAspect > targetAspect) {
+            drawH = srcH / zoom;
+            drawW = drawH * targetAspect;
+          } else {
+            drawW = srcW / zoom;
+            drawH = drawW / targetAspect;
+          }
+
+          const maxSX = Math.max(0, srcW - drawW);
+          const maxSY = Math.max(0, srcH - drawH);
+          const sX = maxSX * (posX / 100);
+          const sY = maxSY * (posY / 100);
+
+          ctx.drawImage(img, sX, sY, drawW, drawH, 0, 0, targetW, targetH);
         }
 
-        const maxSX = Math.max(0, srcW - drawW);
-        const maxSY = Math.max(0, srcH - drawH);
-        const sX = maxSX * (posX / 100);
-        const sY = maxSY * (posY / 100);
-
-        ctx.drawImage(img, sX, sY, drawW, drawH, 0, 0, targetW, targetH);
         const croppedUrl = canvas.toDataURL("image/webp", 0.92);
 
         if (onApplyCroppedImage) {
@@ -134,6 +153,9 @@ export default function ImageCropModal({
         }
         if (onApplyPosition) {
           onApplyPosition("50% 50%");
+        }
+        if (onApplyAspectMode) {
+          onApplyAspectMode(aspectRatio);
         }
         onClose();
       } catch (err) {
@@ -157,20 +179,36 @@ export default function ImageCropModal({
     if (onApplyPosition) {
       onApplyPosition(`${posX}% ${posY}%`);
     }
+    if (onApplyAspectMode) {
+      onApplyAspectMode(aspectRatio);
+    }
     onClose();
   };
 
-  // Xác định tỉ lệ khung nhìn trong giao diện
+  const handleAutoDetectWorksheet = () => {
+    setAspectRatio("fit");
+    setPosX(50);
+    setPosY(50);
+    setZoom(1);
+  };
+
+  // Xác định tỉ lệ khung nhìn trong giao diện (hỗ trợ cả ngang & dọc nhiều kích thước)
   const getContainerAspectClass = () => {
     switch (aspectRatio) {
+      case "fit":
+        return "h-[360px] sm:h-[420px] max-w-full mx-auto";
       case "21:9":
         return "aspect-[21/9]";
       case "16:9":
         return "aspect-video";
+      case "4:3":
+        return "aspect-[4/3] max-w-xl mx-auto";
       case "3:4":
-        return "aspect-[3/4] max-w-sm mx-auto";
+        return "aspect-[3/4] max-w-xs mx-auto";
+      case "9:16":
+        return "aspect-[9/16] max-w-[240px] mx-auto";
       case "1:1":
-        return "aspect-square max-w-sm mx-auto";
+        return "aspect-square max-w-xs mx-auto";
       default:
         return "aspect-video";
     }
@@ -216,24 +254,27 @@ export default function ImageCropModal({
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
           {/* Thanh chọn tỉ lệ khung hình (Aspect Ratio) */}
           <div className="flex flex-wrap items-center justify-between gap-2 bg-stone-100 px-3 py-2 rounded-2xl border border-stone-200">
-            <div className="flex items-center gap-2">
-              <UiTooltip content="Chọn tỉ lệ khung hình phù hợp vị trí hiển thị" position="bottom" align="left">
+            <div className="flex items-center gap-2 flex-wrap">
+              <UiTooltip content="Chọn tỉ lệ khung hình phù hợp phiếu học tập ngang/dọc" position="bottom" align="left">
                 <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white border border-stone-200 text-amber-700 cursor-help">
                   <Maximize2 className="w-3.5 h-3.5" />
                 </span>
               </UiTooltip>
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
-                  { id: "21:9", label: "21:9", tip: "Banner toàn cảnh (21:9) — phù hợp ảnh bìa đầu trang" },
-                  { id: "16:9", label: "16:9", tip: "Banner rộng (16:9) — phù hợp khung ngang bài học" },
-                  { id: "3:4", label: "3:4", tip: "Khung chân dung (3:4) — phù hợp ảnh nhân vật lịch sử" },
-                  { id: "1:1", label: "1:1", tip: "Khung vuông (1:1) — phù hợp ảnh đại diện, biểu tượng" }
+                  { id: "fit", label: "Toàn phiếu", tip: "Lấy hết 100% nội dung phiếu học tập (tự giữ tỉ lệ ngang/dọc gốc, không cắt xén)" },
+                  { id: "21:9", label: "21:9", tip: "Banner toàn cảnh (21:9)" },
+                  { id: "16:9", label: "16:9", tip: "Khung ngang rộng (16:9)" },
+                  { id: "4:3", label: "4:3", tip: "Phiếu học tập ngang / Slide (4:3)" },
+                  { id: "3:4", label: "3:4", tip: "Phiếu học tập dọc / Khổ A4 (3:4)" },
+                  { id: "9:16", label: "9:16", tip: "Phiếu dọc dài / Điện thoại (9:16)" },
+                  { id: "1:1", label: "1:1", tip: "Khung vuông (1:1)" }
                 ].map((ratio) => (
                   <UiTooltip key={ratio.id} content={ratio.tip} position="bottom">
                     <button
                       type="button"
                       onClick={() => setAspectRatio(ratio.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer ${
+                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer ${
                         aspectRatio === ratio.id
                           ? "bg-[#8B1A1A] text-white shadow-sm"
                           : "bg-white text-stone-700 hover:bg-stone-200 border border-stone-300"
@@ -247,6 +288,21 @@ export default function ImageCropModal({
             </div>
 
             <div className="flex items-center gap-1.5">
+              {naturalDims && (
+                <span className="hidden sm:inline-flex items-center px-2 py-1 rounded-lg bg-white border border-stone-200 text-[10px] font-mono font-bold text-stone-600">
+                  {naturalDims.w}×{naturalDims.h} · {naturalDims.label}
+                </span>
+              )}
+              <UiTooltip content="Tự động nhận diện lấy trọn vẹn 100% phiếu học tập không mất chữ" position="bottom" align="right">
+                <button
+                  type="button"
+                  onClick={handleAutoDetectWorksheet}
+                  className="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-[11px] font-bold flex items-center gap-1 transition-colors duration-200 cursor-pointer"
+                >
+                  <Scan className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Tự lấy hết phiếu</span>
+                </button>
+              </UiTooltip>
               <UiTooltip content="Đặt lại vị trí giữa (50%, 50%) và Zoom 1x" position="bottom" align="right">
                 <button
                   type="button"
@@ -290,7 +346,17 @@ export default function ImageCropModal({
                 src={imageUrl}
                 alt="Crop preview"
                 draggable={false}
-                className="w-full h-full object-cover transition-transform duration-75 select-none"
+                onLoad={(e) => {
+                  const w = e.currentTarget.naturalWidth || 0;
+                  const h = e.currentTarget.naturalHeight || 0;
+                  if (w && h) {
+                    const label = w > h * 1.1 ? "Ngang" : h > w * 1.1 ? "Dọc" : "Vuông";
+                    setNaturalDims({ w, h, label });
+                  }
+                }}
+                className={`w-full h-full transition-transform duration-75 select-none ${
+                  aspectRatio === "fit" || zoom < 1 ? "object-contain" : "object-cover"
+                }`}
                 style={{
                   objectPosition: `${posX}% ${posY}%`,
                   transform: `scale(${zoom})`,
@@ -340,10 +406,10 @@ export default function ImageCropModal({
                 <span className="text-amber-800 font-mono">{zoom.toFixed(1)}x</span>
               </div>
               <div className="flex items-center gap-2">
-                <UiTooltip content="Thu nhỏ" position="top">
+                <UiTooltip content="Thu nhỏ">
                   <button
                     type="button"
-                    onClick={() => setZoom(Math.max(1, +(zoom - 0.2).toFixed(1)))}
+                    onClick={() => setZoom(Math.max(0.5, +(zoom - 0.1).toFixed(1)))}
                     className="w-7 h-7 rounded-lg bg-white border border-stone-300 hover:bg-stone-100 flex items-center justify-center text-stone-700 cursor-pointer transition-colors duration-200"
                   >
                     <ZoomOut className="w-3.5 h-3.5" />
@@ -351,7 +417,7 @@ export default function ImageCropModal({
                 </UiTooltip>
                 <input
                   type="range"
-                  min="1"
+                  min="0.5"
                   max="3"
                   step="0.1"
                   value={zoom}

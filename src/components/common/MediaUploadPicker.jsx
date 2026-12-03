@@ -36,6 +36,7 @@ export default function MediaUploadPicker({
   onOverlayTextChange,
   objectPosition = "50% 50%",
   onObjectPositionChange,
+  onAspectModeChange,
   title = "Tùy Chỉnh Media",
   showDisplayMode = true,
   className = ""
@@ -482,6 +483,9 @@ export default function MediaUploadPicker({
             type: "success",
             text: "Đã cắt và lưu ảnh vừa khung!"
           });
+        }}
+        onApplyAspectMode={(mode) => {
+          if (onAspectModeChange) onAspectModeChange(mode);
         }}
       />
     </div>

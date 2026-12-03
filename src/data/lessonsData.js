@@ -692,7 +692,7 @@ export const createDefaultSectionBlock = (type) => {
         type: "image",
         imageUrl: "/images/banner-bia.jpg",
         caption: "Hình ảnh tư liệu lịch sử minh họa",
-        aspect: "wide" // 'wide' | 'card' | 'full'
+        aspect: "full" // 'full' | 'wide' | 'portrait' | 'card'
       };
       break;
     case "video":

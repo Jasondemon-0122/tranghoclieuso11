@@ -1730,13 +1730,22 @@ export default function LandingPage() {
           }
 
           if (block.type === "image") {
+            const aspectMode = block.aspect || "full";
+            const imgClass =
+              aspectMode === "cover"
+                ? "w-full aspect-video object-cover"
+                : aspectMode === "portrait"
+                ? "w-auto max-w-full max-h-[820px] object-contain mx-auto"
+                : aspectMode === "card"
+                ? "w-auto max-w-md max-h-[540px] object-contain mx-auto"
+                : "w-full h-auto max-h-[900px] object-contain mx-auto";
             return (
               <figure key={block.id || bIdx} className="my-5 text-center">
-                <div className="relative group overflow-hidden rounded-2xl shadow-xl border-2 border-stone-200/90 inline-block max-w-full bg-stone-900">
+                <div className="relative group overflow-hidden rounded-2xl shadow-lg border border-stone-200/90 inline-block max-w-full bg-stone-50">
                   <img
                     src={getSafeMediaUrl(block.imageUrl, false) || "/images/banner-bia.jpg"}
                     alt={block.caption || "Tư liệu lịch sử"}
-                    className="w-full max-h-[460px] object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                    className={`${imgClass} transition-transform duration-300`}
                     style={{ objectPosition: block.objectPosition || "50% 50%" }}
                     onError={(e) => {
                       e.target.src = "/images/banner-bia.jpg";
@@ -1745,7 +1754,7 @@ export default function LandingPage() {
                 </div>
                 {block.caption && (
                   <figcaption className="mt-2 text-xs text-stone-600 italic text-center font-medium">
-                    📷 {block.caption}
+                    {block.caption}
                   </figcaption>
                 )}
               </figure>

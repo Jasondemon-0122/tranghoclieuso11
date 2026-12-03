@@ -4641,20 +4641,42 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                               onMediaTypeChange={(type) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { mediaType: type })}
                                               objectPosition={block.objectPosition || "50% 50%"}
                                               onObjectPositionChange={(pos) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { objectPosition: pos })}
+                                              onAspectModeChange={(mode) => {
+                                                const mapped = mode === "fit" ? "full" : mode === "3:4" || mode === "9:16" ? "portrait" : "wide";
+                                                updateReformSectionBlock(currentReform.id, secIdx, block.id, { aspect: mapped });
+                                              }}
                                               showDisplayMode={false}
                                             />
 
-                                            <div>
-                                              <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
-                                                Chú Thích Hình Ảnh (Caption)
-                                              </label>
-                                              <input
-                                                type="text"
-                                                value={block.caption || ""}
-                                                onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { caption: e.target.value })}
-                                                placeholder="Ví dụ: Di sản Thành Nhà Hồ (Thanh Hóa)..."
-                                                className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs focus:outline-none focus:border-[#8B1A1A] bg-stone-50/50"
-                                              />
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                              <div>
+                                                <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
+                                                  Khung Hiển Thị Ảnh / Phiếu
+                                                </label>
+                                                <select
+                                                  value={block.aspect || "full"}
+                                                  onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { aspect: e.target.value })}
+                                                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-bold bg-white focus:outline-none focus:border-[#8B1A1A]"
+                                                >
+                                                  <option value="full">Toàn bộ phiếu học tập (Không cắt)</option>
+                                                  <option value="wide">Khung ngang vừa (Tự co vừa)</option>
+                                                  <option value="portrait">Khung dọc vừa (A4 / 3:4)</option>
+                                                  <option value="card">Thẻ gọn trung bình</option>
+                                                  <option value="cover">Cắt đầy khung ngang 16:9</option>
+                                                </select>
+                                              </div>
+                                              <div className="sm:col-span-2">
+                                                <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
+                                                  Chú Thích Hình Ảnh (Caption)
+                                                </label>
+                                                <input
+                                                  type="text"
+                                                  value={block.caption || ""}
+                                                  onChange={(e) => updateReformSectionBlock(currentReform.id, secIdx, block.id, { caption: e.target.value })}
+                                                  placeholder="Ví dụ: Di sản Thành Nhà Hồ (Thanh Hóa)..."
+                                                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs focus:outline-none focus:border-[#8B1A1A] bg-stone-50/50"
+                                                />
+                                              </div>
                                             </div>
                                           </div>
                                         )}
