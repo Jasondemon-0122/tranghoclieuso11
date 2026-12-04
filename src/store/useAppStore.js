@@ -200,10 +200,30 @@ export const isSystemActivityMessage = (text) => {
     norm.startsWith("học sinh đăng ký tài khoản mới") ||
     norm.startsWith("học sinh đã đăng nhập") ||
     norm.startsWith("học sinh vừa đăng nhập") ||
+    norm.startsWith("đã đọc & xác nhận hoàn thành") ||
+    norm.includes("xác nhận hoàn thành khối:") ||
     norm.includes("(tự động khởi tạo lớp mới)") ||
     norm.includes("(tự động xếp vào sĩ số") ||
     norm.includes("(đã đối chiếu khớp danh sách")
   );
+};
+
+export const compareVietnameseStudentNames = (nameA, nameB) => {
+  const splitParts = (val) =>
+    String(val || "")
+      .replace(/[–—-]+/g, " ")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+  const partsA = splitParts(nameA);
+  const partsB = splitParts(nameB);
+  const givenA = partsA[partsA.length - 1] || "";
+  const givenB = partsB[partsB.length - 1] || "";
+  const cmpGiven = givenA.localeCompare(givenB, "vi", { sensitivity: "base" });
+  if (cmpGiven !== 0) return cmpGiven;
+  const restA = partsA.slice(0, -1).join(" ");
+  const restB = partsB.slice(0, -1).join(" ");
+  return restA.localeCompare(restB, "vi", { sensitivity: "base" });
 };
 
 export const DEFAULT_STUDENT_LOGS = [];
@@ -1063,7 +1083,7 @@ export const useAppStore = create((set, get) => ({
     }
     set({ studentProgress: nextProgress });
 
-    // Tự động ghi nhận log hoàn thành nội dung để Giáo viên xem trên Dashboard
+    // Tự động ghi nhận log hoàn thành nội dung vào Theo dõi tiến trình (không lồng vào câu hỏi thắc mắc)
     if (metadata.studentName) {
       get().addStudentLog({
         studentName: metadata.studentName,
@@ -1072,7 +1092,8 @@ export const useAppStore = create((set, get) => ({
         reformTitle: metadata.reformTitle || "Bài học Lịch sử",
         confidence: "high",
         status: "Đã hoàn thành nội dung bắt buộc",
-        question: `Đã đọc & xác nhận hoàn thành khối: "${metadata.blockTitle || blockId}". Thời gian theo dõi: ${timeSpent}s (yêu cầu tối thiểu: ${metadata.minStudyTime || 30}s).`,
+        activityNote: `Đã đọc & xác nhận hoàn thành khối: "${metadata.blockTitle || blockId}". Thời gian: ${timeSpent}s (yêu cầu: ${metadata.minStudyTime || 30}s).`,
+        question: "",
         timeSpent: `${timeSpent}s`
       });
     }
@@ -1398,6 +1419,7 @@ export const useAppStore = create((set, get) => ({
       if (targetClassId === oldClassId) {
         const updatedRoster = [...students];
         updatedRoster[foundIdx] = extractedStudent;
+        updatedRoster.sort((a, b) => compareVietnameseStudentNames(a.name, b.name));
         return { ...cls, students: updatedRoster };
       }
 
@@ -1415,24 +1437,29 @@ export const useAppStore = create((set, get) => ({
       status: "active"
     };
 
-    // 2. Nếu chuyển lớp hoặc học sinh chưa từng có trong danh sách lớp -> đưa vào lớp mới
+    // 2. Nếu chuyển lớp hoặc học sinh chưa từng có trong danh sách lớp -> đưa vào lớp mới (gộp nếu trùng tên/email & sắp xếp ABC)
     if (targetClassId !== oldClassId || !extractedStudent) {
       const targetExists = nextClasses.some((c) => c.id === targetClassId);
       if (targetExists) {
         nextClasses = nextClasses.map((cls) => {
           if (cls.id !== targetClassId) return cls;
           const students = Array.isArray(cls.students) ? cls.students : [];
+          const normRecName = normalizeVietnameseText(studentRecord.name);
           const dupIdx = students.findIndex(
             (st) =>
               (studentRecord.id && st.id === studentRecord.id) ||
-              (studentRecord.email && st.email && st.email.toLowerCase() === studentRecord.email.toLowerCase())
+              (studentRecord.email && st.email && st.email.toLowerCase() === studentRecord.email.toLowerCase()) ||
+              (normRecName && normalizeVietnameseText(st.name) === normRecName)
           );
           if (dupIdx !== -1) {
             const merged = [...students];
             merged[dupIdx] = { ...merged[dupIdx], ...studentRecord };
+            merged.sort((a, b) => compareVietnameseStudentNames(a.name, b.name));
             return { ...cls, students: merged };
           }
-          return { ...cls, students: [...students, studentRecord] };
+          const added = [...students, studentRecord];
+          added.sort((a, b) => compareVietnameseStudentNames(a.name, b.name));
+          return { ...cls, students: added };
         });
       } else {
         nextClasses = [

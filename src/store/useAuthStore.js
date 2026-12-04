@@ -332,12 +332,16 @@ export const useAuthStore = create((set, get) => ({
 
       // Fallback: Học sinh đăng nhập trực tiếp (tạo tài khoản học sinh nhanh)
       if (expectedRole === "student" && cleanId.length >= 2) {
+        const isEmailInput = cleanId.includes("@");
+        const cleanEmailValue = isEmailInput
+          ? cleanId.replace(/@student\.edu\.vn$/i, "")
+          : `${cleanId.replace(/\s+/g, ".")}@student.edu.vn`;
         const studentUser = {
           id: "student-" + Date.now(),
-          username: cleanId.replace(/\s+/g, "_"),
-          email: `${cleanId.replace(/\s+/g, ".")}@student.edu.vn`,
+          username: isEmailInput ? cleanId.split("@")[0] : cleanId.replace(/\s+/g, "_"),
+          email: cleanEmailValue.includes("@") ? cleanEmailValue : `${cleanId.replace(/\s+/g, ".")}@student.edu.vn`,
           password: cleanPass || "123456",
-          name: identifier.trim(),
+          name: isEmailInput ? cleanId.split("@")[0] : identifier.trim(),
           role: "student",
           className: "11A1",
           subject: "Học sinh",

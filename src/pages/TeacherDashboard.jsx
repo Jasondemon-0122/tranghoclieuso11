@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect } from "react";
-import { useAppStore, isSystemActivityMessage } from "../store/useAppStore";
+import { useAppStore, isSystemActivityMessage, compareVietnameseStudentNames } from "../store/useAppStore";
 import { useAuthStore } from "../store/useAuthStore";
 import DaiVietLogo from "../components/common/DaiVietLogo";
 import {
@@ -811,6 +811,13 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
           submissionDate: user.lastLogin || user.created_at || "Vừa xong"
         });
       });
+
+    list.sort((a, b) => {
+      if (selectedClassFilter === "all" && a.className !== b.className) {
+        return String(a.className || "").localeCompare(String(b.className || ""), "vi");
+      }
+      return compareVietnameseStudentNames(a.studentName, b.studentName);
+    });
 
     return list;
   }, [selectedClassFilter, classListToUse, studentLogs, users, isTeacher, classScopeFilter, myClasses, isAdmin]);
@@ -8963,7 +8970,7 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
 
                             {/* Email & Username */}
                             <td className="py-3.5 px-4 font-mono">
-                              <span className="block text-gray-800 font-semibold">{u.email}</span>
+                              <span className="block text-gray-800 font-semibold">{String(u.email || "").replace(/(@[^@]+)@student\.edu\.vn$/i, "$1")}</span>
                               <span className="text-gray-500">@{u.username}</span>
                             </td>
 
