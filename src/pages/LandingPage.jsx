@@ -172,7 +172,7 @@ function StudyBlockTracker({
                   <span>Đang khóa</span>
                 </span>
                 <h4 className="font-bold text-sm text-[#0F2942] truncate">
-                  {block.title || `Khối học #${bIdx + 1}`}
+                  {stripRichHtml(block.title) || `Khối học #${bIdx + 1}`}
                 </h4>
               </div>
 
@@ -1380,7 +1380,7 @@ export default function LandingPage() {
                                   {block.badge || "Dặn Dò"}
                                 </span>
                                 <h3 className="font-montserrat font-bold text-base text-amber-950">
-                                  {block.title}
+                                  <FormattedText as="span" text={block.title} />
                                 </h3>
                               </div>
                               <FormattedText
@@ -1416,11 +1416,13 @@ export default function LandingPage() {
                                 {block.subtitle || "Tư liệu bổ trợ đa phương tiện"}
                               </span>
                               <h3 className="font-montserrat font-black text-xl sm:text-2xl text-[#0F2942] uppercase mt-1">
-                                {block.title}
+                                <FormattedText as="span" text={block.title} />
                               </h3>
-                              <p className="text-sm text-gray-600 max-w-2xl mx-auto mt-2 leading-relaxed">
-                                {block.description}
-                              </p>
+                              <FormattedText
+                                as="p"
+                                text={block.description}
+                                className="text-sm text-gray-600 max-w-2xl mx-auto mt-2 leading-relaxed"
+                              />
                             </div>
 
                             <div className="aspect-video w-full max-w-4xl mx-auto rounded-2xl overflow-hidden shadow-2xl border-2 border-stone-300 bg-stone-900">
@@ -1443,7 +1445,7 @@ export default function LandingPage() {
                                 {block.subtitle || "Góc thảo luận lớp học"}
                               </span>
                               <h3 className="font-montserrat font-black text-xl sm:text-2xl text-[#0F2942] uppercase mt-1">
-                                {block.title}
+                                <FormattedText as="span" text={block.title} />
                               </h3>
                             </div>
 
@@ -1463,7 +1465,7 @@ export default function LandingPage() {
                                     }
                                     className="w-full text-left px-5 py-4 flex items-center justify-between font-bold text-sm text-[#0F2942]"
                                   >
-                                    <span>{item.q}</span>
+                                    <FormattedText as="span" text={item.q} />
                                     {expandedFaqIndex === idx ? (
                                       <ChevronUp className="w-4 h-4 text-[#8B1A1A] flex-shrink-0 transition-transform" />
                                     ) : (
@@ -1472,7 +1474,7 @@ export default function LandingPage() {
                                   </button>
                                   {expandedFaqIndex === idx && (
                                     <div className="px-5 py-4 bg-white text-xs sm:text-sm text-gray-700 leading-relaxed border-t border-stone-200">
-                                      {item.a}
+                                      <FormattedText as="div" text={item.a} />
                                     </div>
                                   )}
                                 </div>
@@ -1489,7 +1491,7 @@ export default function LandingPage() {
                                 {block.subtitle || "Tài nguyên học tập"}
                               </span>
                               <h3 className="font-montserrat font-black text-xl sm:text-2xl text-[#0F2942] uppercase mt-1">
-                                {block.title}
+                                <FormattedText as="span" text={block.title} />
                               </h3>
                             </div>
 
@@ -1749,7 +1751,7 @@ export default function LandingPage() {
                       color: block.headingColor || tabTypo?.headingColor || "#8B1A1A"
                     }}
                   >
-                    {block.title}
+                    <FormattedText as="span" text={block.title} />
                   </h3>
                 )}
                 <FormattedText
@@ -1791,7 +1793,7 @@ export default function LandingPage() {
                 </div>
                 {block.caption && (
                   <figcaption className="mt-2 text-xs text-stone-600 italic text-center font-medium">
-                    {block.caption}
+                    <FormattedText as="span" text={block.caption} />
                   </figcaption>
                 )}
               </figure>
@@ -1813,7 +1815,7 @@ export default function LandingPage() {
                         color: block.headingColor || tabTypo?.headingColor || "#8B1A1A"
                       }}
                     >
-                      {block.title}
+                      <FormattedText as="span" text={block.title} />
                     </h4>
                   </div>
                 )}
@@ -1873,7 +1875,7 @@ export default function LandingPage() {
                     </div>
                     {block.caption && (
                       <p className="mt-1.5 text-[11px] text-stone-500 italic text-center font-medium">
-                        {block.caption}
+                        <FormattedText as="span" text={block.caption} />
                       </p>
                     )}
                   </div>
@@ -1887,7 +1889,7 @@ export default function LandingPage() {
                           color: block.headingColor || tabTypo?.headingColor || "#8B1A1A"
                         }}
                       >
-                        {block.title}
+                        <FormattedText as="span" text={block.title} />
                       </h4>
                     )}
                     <FormattedText
@@ -1919,7 +1921,7 @@ export default function LandingPage() {
                         color: block.col1?.headingColor || "#8B1A1A"
                       }}
                     >
-                      {block.col1?.title || "Nội dung 1"}
+                      <FormattedText as="span" text={block.col1?.title || "Nội dung 1"} />
                     </h4>
                     {block.col1?.tag && (
                       <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">
@@ -1944,7 +1946,7 @@ export default function LandingPage() {
                         color: block.col2?.headingColor || "#0F2942"
                       }}
                     >
-                      {block.col2?.title || "Nội dung 2"}
+                      <FormattedText as="span" text={block.col2?.title || "Nội dung 2"} />
                     </h4>
                     {block.col2?.tag && (
                       <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-200 text-blue-900">
@@ -1987,7 +1989,7 @@ export default function LandingPage() {
                       color: block.headingColor || "#8B1A1A"
                     }}
                   >
-                    {block.title || "Ghi Chú Trọng Tâm"}
+                    <FormattedText as="span" text={block.title || "Ghi Chú Trọng Tâm"} />
                   </h4>
                 </div>
                 <FormattedText
@@ -2122,7 +2124,7 @@ export default function LandingPage() {
                             color: block.headingColor || tabTypo?.headingColor || "#8B1A1A"
                           }}
                         >
-                          {block.title || "Khảo Sát / Tư Liệu Trực Tuyến"}
+                          <FormattedText as="span" text={block.title || "Khảo Sát / Tư Liệu Trực Tuyến"} />
                         </h4>
                         {block.url && (
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${platformInfo.badgeClass}`}>
@@ -2165,9 +2167,18 @@ export default function LandingPage() {
                       <p className="text-sm font-bold text-[#0F2942]">
                         Bài tập tương tác trên {platformInfo.label}
                       </p>
-                      <p className="text-xs text-stone-600 leading-relaxed">
-                        {block.description || `Bấm nút bên cạnh để mở phiếu bài tập ${platformInfo.label} trong tab mới và hoàn thành trực tiếp.`}
-                      </p>
+                      <div className="text-xs text-stone-600 leading-relaxed">
+                        <FormattedText
+                          as="div"
+                          text={block.description || `Bấm nút bên cạnh để mở phiếu bài tập ${platformInfo.label} trong tab mới và hoàn thành trực tiếp.`}
+                          className="whitespace-pre-line"
+                          style={{
+                            fontFamily: getFontFamilyCss(block.descFont || tabTypo?.descFont),
+                            fontSize: block.fontSize || "13px",
+                            color: block.textColor || "#475569"
+                          }}
+                        />
+                      </div>
                     </div>
                     <a
                       href={rawOpenUrl}
@@ -2238,7 +2249,7 @@ export default function LandingPage() {
                         color: block.headingColor || tabTypo?.headingColor || "#8B1A1A"
                       }}
                     >
-                      {block.title || "Mô Hình 3D Hiện Vật & Di Tích"}
+                      <FormattedText as="span" text={block.title || "Mô Hình 3D Hiện Vật & Di Tích"} />
                     </h4>
                     {block.description && (
                       <FormattedText
