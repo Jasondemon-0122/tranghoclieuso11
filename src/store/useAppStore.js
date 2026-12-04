@@ -193,6 +193,19 @@ export const ensureLogHotspots = (log) => {
   };
 };
 
+export const isSystemActivityMessage = (text) => {
+  if (!text || typeof text !== "string") return false;
+  const norm = text.trim().toLowerCase();
+  return (
+    norm.startsWith("học sinh đăng ký tài khoản mới") ||
+    norm.startsWith("học sinh đã đăng nhập") ||
+    norm.startsWith("học sinh vừa đăng nhập") ||
+    norm.includes("(tự động khởi tạo lớp mới)") ||
+    norm.includes("(tự động xếp vào sĩ số") ||
+    norm.includes("(đã đối chiếu khớp danh sách")
+  );
+};
+
 export const DEFAULT_STUDENT_LOGS = [];
 
 const loadStudentLogsFromStorage = () => {
@@ -201,10 +214,17 @@ const loadStudentLogsFromStorage = () => {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        // Loại bỏ toàn bộ log mẫu cũ (bắt đầu bằng log-1, log-2... hoặc demo-)
+        // Loại bỏ toàn bộ log mẫu cũ và tách thông báo hệ thống khỏi câu hỏi thắc mắc
         const realLogs = parsed
           .filter((p) => p && !String(p.id).startsWith("log-") && !String(p.id).startsWith("demo-"))
-          .map(ensureLogHotspots);
+          .map((p) => {
+            const isSys = isSystemActivityMessage(p.question);
+            return ensureLogHotspots({
+              ...p,
+              activityNote: p.activityNote || (isSys ? p.question : ""),
+              question: isSys ? "" : (p.question || "")
+            });
+          });
         return realLogs;
       }
     }
@@ -902,8 +922,9 @@ export const useAppStore = create((set, get) => ({
 
       let mappedFeedback = [];
       if (!error && Array.isArray(data)) {
-        mappedFeedback = data.map((item) =>
-          ensureLogHotspots({
+        mappedFeedback = data.map((item) => {
+          const isSys = isSystemActivityMessage(item.question_text);
+          return ensureLogHotspots({
             id: String(item.id),
             studentName: item.student_name,
             className: item.class_name || "11A1",
@@ -912,17 +933,18 @@ export const useAppStore = create((set, get) => ({
             timeSpent: item.time_spent || "04 phút 20s",
             status: item.status_text || "Đã nộp bài",
             confidence: item.confidence_level || "medium",
-            question: item.question_text,
+            activityNote: isSys ? item.question_text : "",
+            question: isSys ? "" : (item.question_text || ""),
             updatedAt: new Date(item.created_at).toLocaleTimeString("vi-VN", {
               hour: "2-digit",
               minute: "2-digit"
             }),
             submissionDate: new Date(item.created_at).toLocaleString("vi-VN")
-          })
-        );
+          });
+        });
       }
 
-      // Đồng thời đồng bộ các lượt học sinh đăng nhập thực tế từ student_activity_logs
+      // Đồng thời đồng bộ các lượt học sinh đăng nhập thực tế từ student_activity_logs vào phần theo dõi tiến trình (không lồng vào câu hỏi)
       const { data: actData } = await supabase
         .from("student_activity_logs")
         .select("*")
@@ -946,7 +968,8 @@ export const useAppStore = create((set, get) => ({
                 timeSpent: "Vừa tham gia",
                 status: "Đang học trực tuyến",
                 confidence: "medium",
-                question: act.details || "Học sinh đã đăng nhập học",
+                activityNote: act.details || "Học sinh đã đăng nhập học",
+                question: "",
                 updatedAt: new Date(act.created_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
                 submissionDate: new Date(act.created_at).toLocaleString("vi-VN")
               })
@@ -1331,6 +1354,122 @@ export const useAppStore = create((set, get) => ({
     return { success: true, count: merged.length };
   },
 
+  // Cập nhật thông tin học sinh & xếp/chuyển lớp (Chỉ Admin & Giáo viên)
+  updateStudentInfoAndClass: ({
+    oldClassId,
+    studentId,
+    oldName,
+    oldEmail,
+    nextName,
+    nextEmail,
+    nextClassId,
+    nextStudentCode
+  }) => {
+    const cleanNextName = (nextName || "").trim();
+    const cleanNextEmail = (nextEmail || "").trim();
+    const normTarget = normalizeClassInput(nextClassId || oldClassId || "11A1");
+    const targetClassId = normTarget.cleanId || oldClassId || "11A1";
+    const normOldName = normalizeVietnameseText(oldName);
+    const normOldEmail = (oldEmail || "").trim().toLowerCase();
+
+    const currentClasses = get().classesList || [];
+    let extractedStudent = null;
+
+    // 1. Tìm và trích xuất/cập nhật học sinh khỏi lớp cũ
+    let nextClasses = currentClasses.map((cls) => {
+      if (cls.id !== oldClassId) return cls;
+      const students = Array.isArray(cls.students) ? cls.students : [];
+      const foundIdx = students.findIndex(
+        (st) =>
+          (studentId && st.id === studentId) ||
+          (normOldEmail && st.email && st.email.trim().toLowerCase() === normOldEmail) ||
+          (normOldName && normalizeVietnameseText(st.name) === normOldName)
+      );
+      if (foundIdx === -1) return cls;
+
+      const base = students[foundIdx];
+      extractedStudent = {
+        ...base,
+        id: (nextStudentCode || "").trim() || base.id,
+        name: cleanNextName || base.name,
+        email: cleanNextEmail || base.email
+      };
+
+      if (targetClassId === oldClassId) {
+        const updatedRoster = [...students];
+        updatedRoster[foundIdx] = extractedStudent;
+        return { ...cls, students: updatedRoster };
+      }
+
+      return {
+        ...cls,
+        students: students.filter((_, idx) => idx !== foundIdx)
+      };
+    });
+
+    const studentRecord = extractedStudent || {
+      id: (nextStudentCode || "").trim() || studentId || `HS${targetClassId}-${Date.now().toString().slice(-4)}`,
+      name: cleanNextName || oldName || "Học sinh",
+      email: cleanNextEmail || oldEmail || "",
+      isVerified: true,
+      status: "active"
+    };
+
+    // 2. Nếu chuyển lớp hoặc học sinh chưa từng có trong danh sách lớp -> đưa vào lớp mới
+    if (targetClassId !== oldClassId || !extractedStudent) {
+      const targetExists = nextClasses.some((c) => c.id === targetClassId);
+      if (targetExists) {
+        nextClasses = nextClasses.map((cls) => {
+          if (cls.id !== targetClassId) return cls;
+          const students = Array.isArray(cls.students) ? cls.students : [];
+          const dupIdx = students.findIndex(
+            (st) =>
+              (studentRecord.id && st.id === studentRecord.id) ||
+              (studentRecord.email && st.email && st.email.toLowerCase() === studentRecord.email.toLowerCase())
+          );
+          if (dupIdx !== -1) {
+            const merged = [...students];
+            merged[dupIdx] = { ...merged[dupIdx], ...studentRecord };
+            return { ...cls, students: merged };
+          }
+          return { ...cls, students: [...students, studentRecord] };
+        });
+      } else {
+        nextClasses = [
+          ...nextClasses,
+          {
+            id: targetClassId,
+            name: normTarget.displayName,
+            grade: normTarget.grade,
+            teacherName: "Chưa phân công",
+            students: [studentRecord]
+          }
+        ];
+      }
+    }
+
+    localStorage.setItem(STORAGE_CLASSES_KEY, JSON.stringify(nextClasses));
+
+    // 3. Đồng bộ lại tên/lớp trong studentLogs để nhật ký hiển thị khớp ngay lập tức
+    const updatedLogs = (get().studentLogs || []).map((log) => {
+      const logNormName = normalizeVietnameseText(log.studentName);
+      const matchesLog =
+        (normOldName && logNormName === normOldName && (!oldClassId || log.className === oldClassId)) ||
+        (normOldName && logNormName === normOldName);
+      if (!matchesLog) return log;
+      return {
+        ...log,
+        studentName: studentRecord.name,
+        className: targetClassId
+      };
+    });
+    localStorage.setItem(STORAGE_STUDENT_LOGS_KEY, JSON.stringify(updatedLogs));
+
+    set({ classesList: nextClasses, studentLogs: updatedLogs });
+    get().syncToSupabase(false);
+    return { success: true, targetClassId, student: studentRecord };
+  },
+
   // Ghi nhận học sinh đã đăng nhập vào hệ thống để đối chiếu với danh sách lớp
   trackStudentLogin: (user) => {
     if (!user || user.role !== "student") return;
@@ -1350,7 +1489,8 @@ export const useAppStore = create((set, get) => ({
         timeSpent: "Vừa tham gia",
         status: "Đang học trực tuyến",
         confidence: "medium",
-        question: "Học sinh vừa đăng nhập vào hệ thống bài học.",
+        activityNote: "Học sinh vừa đăng nhập vào hệ thống bài học.",
+        question: "",
         updatedAt: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
         submissionDate: new Date().toLocaleString("vi-VN")
       });

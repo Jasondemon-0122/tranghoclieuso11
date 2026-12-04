@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect } from "react";
-import { useAppStore } from "../store/useAppStore";
+import { useAppStore, isSystemActivityMessage } from "../store/useAppStore";
 import { useAuthStore } from "../store/useAuthStore";
 import DaiVietLogo from "../components/common/DaiVietLogo";
 import {
@@ -161,7 +161,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
     lastSyncedAt,
     cloudSyncError,
     syncToSupabase,
-    replyToStudentLog
+    replyToStudentLog,
+    updateStudentInfoAndClass
   } = useAppStore();
 
   const {
@@ -331,6 +332,10 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
   // State thu gọn / mở rộng từng khối để giáo viên dễ theo dõi & thanh chèn (+) dưới mỗi khối
   const [collapsedBlockIds, setCollapsedBlockIds] = useState({});
   const [insertAfterMenuKey, setInsertAfterMenuKey] = useState(null);
+
+  // State chỉnh sửa thông tin & xếp lớp học sinh (Chỉ Admin & Giáo viên)
+  const [editingStudentInfo, setEditingStudentInfo] = useState(null);
+  const [studentEditToast, setStudentEditToast] = useState(null);
 
   // State cho Modal Tạo Tab Cấp 1 Mới
   const [showAddMainTabModal, setShowAddMainTabModal] = useState(false);
@@ -675,11 +680,18 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
           h.dwellScore > (max?.dwellScore || 0) ? h : max,
           null
         );
+        const rawQuestion = (matchedLog?.question || "").trim();
+        const isSysQuestion = isSystemActivityMessage(rawQuestion);
+        const realQuestion = isSysQuestion ? "" : rawQuestion;
+        const activityNote =
+          matchedLog?.activityNote ||
+          (isSysQuestion ? rawQuestion : "") ||
+          (isLoggedIn ? "Đang tham gia học liệu" : "");
 
         list.push({
           id: student.id || `HS${cls.id}-${String(idx + 1).padStart(2, "0")}`,
           studentName: cleanName,
-          email: student.email || `${normName.replace(/[\s\W]+/g, ".")}@student.edu.vn`,
+          email: matchedUser?.email || student.email || `${normName.replace(/[\s\W]+/g, ".")}@student.edu.vn`,
           className: cls.id,
           classObj: cls,
           teacherName: cls.teacherName || "Chưa phân công",
@@ -695,7 +707,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
           confidence: matchedLog?.confidence || (isLoggedIn ? "medium" : "none"),
           status: matchedLog?.status || (isLoggedIn ? "Đang học trực tuyến" : "Chưa đăng nhập"),
           mainHotspot: mainHotspot || null,
-          question: matchedLog?.question || (isLoggedIn ? "Chưa đặt câu hỏi" : "--"),
+          activityNote,
+          question: realQuestion || (isLoggedIn ? "Chưa đặt câu hỏi" : "--"),
           teacherReply: matchedLog?.teacherReply || null,
           submissionDate: matchedLog?.submissionDate || matchedLog?.updatedAt || "--"
         });
@@ -726,6 +739,11 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
         null
       );
 
+      const rawLogQuestion = (log.question || "").trim();
+      const isSysLogQuestion = isSystemActivityMessage(rawLogQuestion);
+      const realLogQuestion = isSysLogQuestion ? "" : rawLogQuestion;
+      const logActivityNote = log.activityNote || (isSysLogQuestion ? rawLogQuestion : "") || "Đang tham gia học liệu";
+
       list.push({
         id: log.id,
         studentName: log.studentName,
@@ -742,7 +760,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
         confidence: log.confidence,
         status: log.status,
         mainHotspot: mainHotspot || null,
-        question: log.question,
+        activityNote: logActivityNote,
+        question: realLogQuestion || "Chưa đặt câu hỏi",
         teacherReply: log.teacherReply,
         submissionDate: log.submissionDate || log.updatedAt
       });
@@ -786,7 +805,8 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
           confidence: "medium",
           status: "Đang học trực tuyến",
           mainHotspot: null,
-          question: "--",
+          activityNote: "Tài khoản học sinh đã đăng nhập hệ thống",
+          question: "Chưa đặt câu hỏi",
           teacherReply: null,
           submissionDate: user.lastLogin || user.created_at || "Vừa xong"
         });
@@ -8063,26 +8083,41 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                     )}
                   </div>
 
-                  {/* Bảng Dữ Liệu Học Sinh */}
+                  {studentEditToast && (
+                    <div className="mx-4 mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>{studentEditToast}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setStudentEditToast(null)}
+                        className="text-emerald-700 hover:text-emerald-950 p-0.5 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Bảng Dữ Liệu Học Sinh (Tinh gọn, tách bạch Tiến trình & Câu hỏi) */}
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr className="bg-stone-100 text-[#0F2942] text-xs font-bold uppercase border-b border-stone-200">
-                          <th className="py-3.5 px-4 w-12 text-center">STT</th>
-                          <th className="py-3.5 px-4 min-w-[220px]">Họ và Tên Học Sinh</th>
-                          <th className="py-3.5 px-4 w-24">Lớp</th>
-                          <th className="py-3.5 px-4 w-36">Trạng Thái Vào Học</th>
-                          <th className="py-3.5 px-4 w-36">Chuyên Đề & Thời Gian</th>
-                          <th className="py-3.5 px-4 w-36">Mức Độ Tiếp Thu</th>
-                          <th className="py-3.5 px-4 min-w-[200px]">Hotspot Dừng Lâu Nhất</th>
-                          <th className="py-3.5 px-4 min-w-[240px]">Câu Hỏi / Thắc Mắc</th>
-                          <th className="py-3.5 px-4 w-28 text-center">Thao Tác</th>
+                        <tr className="bg-stone-100 text-[#0F2942] text-[11px] font-bold uppercase tracking-wide border-b border-stone-200">
+                          <th className="py-3 px-3 w-11 text-center">STT</th>
+                          <th className="py-3 px-3 min-w-[210px]">Họ và Tên Học Sinh</th>
+                          <th className="py-3 px-3 w-20 text-center">Lớp</th>
+                          <th className="py-3 px-3 min-w-[210px]">Tiến Trình & Hoạt Động</th>
+                          <th className="py-3 px-3 w-36">Mức Độ Tiếp Thu</th>
+                          <th className="py-3 px-3 min-w-[175px]">Hotspot Dừng Lâu</th>
+                          <th className="py-3 px-3 min-w-[200px]">Câu Hỏi / Thắc Mắc</th>
+                          <th className="py-3 px-3 w-36 text-center">Thao Tác</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-stone-200 text-sm">
                         {paginatedStudents.length === 0 ? (
                           <tr>
-                            <td colSpan="9" className="py-12 text-center text-gray-500">
+                            <td colSpan="8" className="py-12 text-center text-gray-500">
                               {classListToUse.length === 0 ? (
                                 <div className="max-w-md mx-auto space-y-3">
                                   <Users className="w-10 h-10 text-stone-400 mx-auto" />
@@ -8126,6 +8161,12 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                 : (currentPage - 1) * effectivePerPage + index + 1;
                             const log = s.matchedLog;
                             const mainHotspot = s.mainHotspot;
+                            const hasRealQuestion =
+                              s.isLoggedIn &&
+                              s.question &&
+                              s.question !== "--" &&
+                              s.question !== "Chưa đặt câu hỏi" &&
+                              !isSystemActivityMessage(s.question);
 
                             return (
                               <tr
@@ -8135,15 +8176,15 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                 }`}
                               >
                                 {/* STT */}
-                                <td className="py-3.5 px-4 text-xs font-bold text-gray-400 text-center">
+                                <td className="py-3 px-3 text-xs font-bold text-gray-400 text-center">
                                   {globalIndex}
                                 </td>
 
                                 {/* Họ và Tên Học Sinh */}
-                                <td className="py-3.5 px-4 font-semibold text-[#0F2942]">
-                                  <div className="flex items-center gap-3">
+                                <td className="py-3 px-3 font-semibold text-[#0F2942]">
+                                  <div className="flex items-center gap-2.5">
                                     <div
-                                      className={`w-9 h-9 rounded-full font-bold text-xs flex items-center justify-center shrink-0 border ${
+                                      className={`w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center shrink-0 border ${
                                         s.isLoggedIn
                                           ? "bg-blue-100 text-blue-900 border-blue-300"
                                           : "bg-stone-200 text-stone-600 border-stone-300"
@@ -8157,26 +8198,21 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                         .toUpperCase()}
                                     </div>
                                     <div className="min-w-0">
-                                      <span className="block font-bold text-sm text-[#0F2942] leading-tight">
+                                      <span className="block font-bold text-xs sm:text-sm text-[#0F2942] leading-tight truncate">
                                         {s.studentName}
                                       </span>
-                                      <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono text-gray-500 mt-0.5">
+                                      <div className="flex items-center gap-1 flex-wrap text-[10px] font-mono text-gray-500 mt-0.5">
                                         <span>{s.id}</span>
                                         <span>•</span>
-                                        <span>{s.email}</span>
+                                        <span className="truncate max-w-[170px]">{s.email}</span>
                                         {s.matchedRoster && (
-                                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded font-sans text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                            ✓ Khớp danh sách GV
+                                          <span className="inline-flex items-center px-1.5 py-0.2 rounded font-sans text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            Khớp DS
                                           </span>
                                         )}
                                         {s.selfRegistered && !s.matchedRoster && (
-                                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded font-sans text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                                            Tự điền lớp
-                                          </span>
-                                        )}
-                                        {s.classObj?.autoCreated && (
-                                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded font-sans text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
-                                            Lớp tự tạo
+                                          <span className="inline-flex items-center px-1.5 py-0.2 rounded font-sans text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                            Tự đăng ký
                                           </span>
                                         )}
                                       </div>
@@ -8185,59 +8221,53 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                 </td>
 
                                 {/* Lớp */}
-                                <td className="py-3.5 px-4">
-                                  <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-stone-100 border border-stone-300 text-stone-800">
+                                <td className="py-3 px-3 text-center">
+                                  <span className="inline-block px-2 py-0.5 rounded font-mono font-bold text-xs bg-stone-100 border border-stone-300 text-stone-800 whitespace-nowrap">
                                     {s.className}
                                   </span>
                                 </td>
 
-                                {/* Trạng Thái Vào Học */}
-                                <td className="py-3.5 px-4">
+                                {/* Tiến Trình & Hoạt Động (Tách biệt khỏi Thắc mắc) */}
+                                <td className="py-3 px-3">
                                   {s.isLoggedIn ? (
-                                    <div>
-                                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-800 border border-green-200">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-green-600 animate-pulse" />
-                                        <span>Đã vào học</span>
+                                    <div className="space-y-1">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                                          <span>Đã vào học</span>
+                                        </span>
+                                        <span className="inline-flex items-center gap-1 text-[11px] text-stone-600 whitespace-nowrap">
+                                          <Clock className="w-3 h-3 text-stone-400" />
+                                          <span>{s.timeSpent}</span>
+                                        </span>
+                                      </div>
+                                      <span className="block text-[11px] font-bold text-[#8B1A1A] truncate max-w-[210px]">
+                                        {s.reformTitle}
                                       </span>
-                                      <span className="block text-[10px] text-gray-400 mt-0.5">
-                                        {s.submissionDate !== "--" ? s.submissionDate : "Đang online"}
-                                      </span>
+                                      {s.activityNote && (
+                                        <span className="block text-[10px] text-sky-800 bg-sky-50 border border-sky-200/80 rounded-md px-2 py-0.5 line-clamp-1">
+                                          {s.activityNote}
+                                        </span>
+                                      )}
                                     </div>
                                   ) : (
-                                    <div>
-                                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-stone-200 text-stone-700 border border-stone-300">
+                                    <div className="space-y-0.5">
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-stone-200 text-stone-700 border border-stone-300 whitespace-nowrap">
                                         <span className="w-1.5 h-1.5 rounded-full bg-stone-400" />
                                         <span>Chưa đăng nhập</span>
                                       </span>
-                                      <span className="block text-[10px] text-red-600 font-semibold mt-0.5">
+                                      <span className="block text-[10px] text-red-600 font-semibold">
                                         Chưa có dữ liệu
                                       </span>
                                     </div>
                                   )}
                                 </td>
 
-                                {/* Chuyên Đề & Thời Gian */}
-                                <td className="py-3.5 px-4 text-xs font-semibold">
-                                  {s.isLoggedIn ? (
-                                    <div>
-                                      <span className="font-bold text-[#8B1A1A] block">
-                                        {s.reformTitle}
-                                      </span>
-                                      <div className="flex items-center gap-1 text-[11px] text-gray-500 mt-0.5">
-                                        <Clock className="w-3 h-3 text-gray-400" />
-                                        <span>{s.timeSpent}</span>
-                                      </div>
-                                    </div>
-                                  ) : (
-                                    <span className="text-gray-400 font-normal">--</span>
-                                  )}
-                                </td>
-
                                 {/* Mức Độ Tiếp Thu */}
-                                <td className="py-3.5 px-4">
+                                <td className="py-3 px-3">
                                   {s.isLoggedIn ? (
                                     <span
-                                      className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${
+                                      className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${
                                         s.confidence === "low"
                                           ? "bg-red-100 text-red-800 border border-red-200"
                                           : s.confidence === "medium"
@@ -8245,90 +8275,114 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                           : "bg-green-100 text-green-800 border border-green-200"
                                       }`}
                                     >
-                                      {s.confidence === "low" && "🔴 "}
-                                      {s.confidence === "medium" && "🟡 "}
-                                      {s.confidence === "high" && "🟢 "}
                                       {s.status}
                                     </span>
                                   ) : (
-                                    <span className="text-xs text-gray-400">Chưa nộp</span>
+                                    <span className="text-xs text-gray-400 whitespace-nowrap">Chưa nộp</span>
                                   )}
                                 </td>
 
                                 {/* Hotspot Dừng Chân Lâu Nhất */}
-                                <td className="py-3.5 px-4">
+                                <td className="py-3 px-3">
                                   {s.isLoggedIn && mainHotspot ? (
-                                    <div className="max-w-xs">
-                                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-900 bg-amber-100/90 px-2.5 py-1 rounded-md border border-amber-300">
-                                        <Flame className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                    <div className="max-w-[190px]">
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-900 bg-amber-100/90 px-2 py-0.5 rounded-md border border-amber-300 max-w-full">
+                                        <Flame className="w-3 h-3 text-amber-600 shrink-0" />
                                         <span className="truncate">{mainHotspot.section}</span>
                                       </span>
                                       <span className="block text-[10px] text-gray-500 mt-0.5">
-                                        Dừng lại: <strong>{mainHotspot.timeSpent}</strong>
+                                        Dừng: <strong>{mainHotspot.timeSpent}</strong>
                                       </span>
                                     </div>
                                   ) : s.isLoggedIn ? (
-                                    <span className="text-xs text-gray-400">Đang đọc tài liệu</span>
+                                    <span className="text-xs text-gray-400 whitespace-nowrap">Đang đọc tài liệu</span>
                                   ) : (
                                     <span className="text-xs text-gray-400">--</span>
                                   )}
                                 </td>
 
-                                {/* Câu Hỏi / Thắc Mắc & Hồi Đáp */}
-                                <td className="py-3.5 px-4 text-gray-800">
-                                  {s.isLoggedIn && log?.question ? (
+                                {/* Câu Hỏi / Thắc Mắc Thực Sự & Hồi Đáp */}
+                                <td className="py-3 px-3 text-gray-800">
+                                  {hasRealQuestion ? (
                                     <div>
                                       <p className="bg-stone-50 p-2 rounded-lg border border-stone-200 text-xs leading-relaxed italic line-clamp-2">
-                                        "{log.question}"
+                                        "{s.question}"
                                       </p>
-                                      {log.teacherReply ? (
+                                      {s.teacherReply ? (
                                         <span className="inline-block mt-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                          ✓ Đã có phản hồi của cô
+                                          ✓ Đã giải đáp
                                         </span>
                                       ) : (
                                         <span className="inline-block mt-1 text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 font-semibold">
-                                          Chờ cô giải đáp
+                                          Chờ giải đáp
                                         </span>
                                       )}
                                     </div>
                                   ) : s.isLoggedIn ? (
-                                    <span className="text-xs text-gray-400 italic">Chưa đặt câu hỏi</span>
+                                    <span className="text-xs text-gray-400 italic whitespace-nowrap">Chưa đặt câu hỏi</span>
                                   ) : (
                                     <span className="text-xs text-gray-400">--</span>
                                   )}
                                 </td>
 
-                                {/* Thao Tác */}
-                                <td className="py-3.5 px-4 text-center">
-                                  {s.isLoggedIn && log ? (
-                                    <button
-                                      onClick={() => {
-                                        setSelectedStudentForHotspot(log);
-                                        setTeacherReplyText(log.teacherReply || "");
-                                      }}
-                                      className="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-xs font-bold flex items-center gap-1 mx-auto shadow-sm transition cursor-pointer"
-                                      title="Xem bản đồ hotspot và nhật ký học tập chi tiết"
-                                    >
-                                      <Flame className="w-3.5 h-3.5" />
-                                      <span>Hotspot</span>
-                                    </button>
-                                  ) : (
-                                    <button
-                                      onClick={() => {
-                                        const msg = `📢 Nhắc nhở: Học sinh ${s.studentName} (${s.className}) chưa đăng nhập vào học chuyên đề Lịch sử. Vui lòng hoàn thành trước buổi học tới!`;
-                                        if (navigator?.clipboard?.writeText) {
-                                          navigator.clipboard.writeText(msg);
+                                {/* Thao Tác (Hotspot / Nhắc nhở + Sửa / Xếp lớp cho Admin & GV) */}
+                                <td className="py-3 px-3 text-center">
+                                  <div className="flex items-center justify-center gap-1.5">
+                                    {s.isLoggedIn && log ? (
+                                      <button
+                                        onClick={() => {
+                                          setSelectedStudentForHotspot(log);
+                                          setTeacherReplyText(log.teacherReply || "");
+                                        }}
+                                        className="px-2.5 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-[11px] font-bold inline-flex items-center gap-1 shadow-xs transition cursor-pointer whitespace-nowrap"
+                                        title="Xem chi tiết tiến trình, hotspot và câu hỏi"
+                                      >
+                                        <Flame className="w-3.5 h-3.5" />
+                                        <span>Chi tiết</span>
+                                      </button>
+                                    ) : (
+                                      <button
+                                        onClick={() => {
+                                          const msg = `Nhắc nhở: Học sinh ${s.studentName} (${s.className}) chưa đăng nhập vào học chuyên đề Lịch sử. Vui lòng hoàn thành trước buổi học tới!`;
+                                          if (navigator?.clipboard?.writeText) {
+                                            navigator.clipboard.writeText(msg);
+                                          }
+                                          setCopyAbsentToast(`Đã sao chép lời nhắc nhở cho học sinh ${s.studentName}!`);
+                                          setTimeout(() => setCopyAbsentToast(null), 3000);
+                                        }}
+                                        className="px-2.5 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+                                        title="Sao chép tin nhắn nhắc nhở riêng cho học sinh này"
+                                      >
+                                        <Bell className="w-3 h-3 text-stone-500" />
+                                        <span>Nhắc</span>
+                                      </button>
+                                    )}
+
+                                    {(isAdmin || isTeacher) && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setEditingStudentInfo({
+                                            oldClassId: s.className,
+                                            studentId: s.id,
+                                            oldName: s.studentName,
+                                            oldEmail: s.email,
+                                            matchedUserId: s.matchedUser?.id || null,
+                                            name: s.studentName,
+                                            studentCode: s.id,
+                                            email: s.email,
+                                            className: s.className,
+                                            customClassName: ""
+                                          })
                                         }
-                                        setCopyAbsentToast(`Đã sao chép lời nhắc nhở cho học sinh ${s.studentName}!`);
-                                        setTimeout(() => setCopyAbsentToast(null), 3000);
-                                      }}
-                                      className="px-2.5 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-bold flex items-center gap-1 mx-auto transition cursor-pointer"
-                                      title="Sao chép tin nhắn nhắc nhở riêng cho học sinh này"
-                                    >
-                                      <Bell className="w-3 h-3 text-stone-500" />
-                                      <span>Nhắc Nhở</span>
-                                    </button>
-                                  )}
+                                        className="p-1.5 rounded-lg border border-stone-300 bg-white hover:bg-amber-50 hover:border-amber-400 text-[#0F2942] hover:text-[#8B1A1A] transition cursor-pointer"
+                                        title="Sửa thông tin học sinh / Xếp lớp (Chỉ Admin & Giáo viên)"
+                                        aria-label={`Sửa thông tin ${s.studentName}`}
+                                      >
+                                        <Edit3 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
                                 </td>
                               </tr>
                             );
@@ -8384,29 +8438,26 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                 ========================================================================= */}
             {analyticsSubTab === "classes" && (
               <div className="space-y-6 animate-fadeIn">
-                {/* Header Quản Lý Lớp & Roster */}
-                <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                {/* Header Quản Lý Lớp & Roster (Tinh gọn) */}
+                <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-purple-800 bg-purple-100 px-2.5 py-1 rounded-full border border-purple-200">
-                      Cơ Sở Dữ Liệu Lớp Học & Phân Phối Sĩ Số
-                    </span>
-                    <h2 className="font-montserrat font-black text-xl text-[#0F2942] uppercase mt-2">
+                    <h2 className="font-montserrat font-black text-lg sm:text-xl text-[#0F2942] uppercase">
                       Quản Trị Lớp Học & Tải Lên Roster Học Sinh
                     </h2>
-                    <p className="text-xs text-gray-600 mt-1">
+                    <p className="text-xs text-gray-600 mt-0.5">
                       {isTeacher
-                        ? "Thầy cô quản lý các lớp được phân công, chỉnh sửa thông tin và tải lên danh sách học sinh (50+ em) theo từng lớp."
-                        : "Quản trị viên giám sát toàn bộ các lớp trong trường, phân công giáo viên chủ nhiệm và quản lý sĩ số."}
+                        ? "Quản lý lớp phụ trách, tải danh sách học sinh (50+ em) và điều chỉnh xếp lớp."
+                        : "Quản trị toàn bộ lớp học, phân công giáo viên và điều chỉnh sĩ số học sinh."}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => setShowClassManageModal(true)}
-                      className="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                      className="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>+ Thêm Lớp Mới</span>
+                      <span>Thêm Lớp Mới</span>
                     </button>
                   </div>
                 </div>
@@ -8616,8 +8667,21 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                             </div>
                           </div>
 
-                          {/* Hành Động: Tải Roster, Chỉnh Sửa, Xóa */}
+                          {/* Hành Động: Xem HS, Tải Roster, Chỉnh Sửa, Xóa */}
                           <div className="flex items-center gap-1.5 pt-3 border-t border-stone-100">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedClassFilter(cls.id);
+                                setAnalyticsSubTab("students");
+                              }}
+                              className="py-1.5 px-2.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-[#0F2942] text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
+                              title="Xem & chỉnh sửa danh sách học sinh lớp này"
+                            >
+                              <Users className="w-3.5 h-3.5" />
+                              <span>Xem HS</span>
+                            </button>
+
                             {manageable ? (
                               <button
                                 onClick={() => {
@@ -8628,7 +8692,7 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                                 title="Tải lên danh sách học sinh (50+ HS)"
                               >
                                 <Upload className="w-3.5 h-3.5" />
-                                <span>Tải Roster 50+ HS</span>
+                                <span>Tải Roster</span>
                               </button>
                             ) : (
                               <span
@@ -10521,6 +10585,20 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                 </div>
               </div>
 
+              {/* PHẦN 2b: THEO DÕI TIẾN TRÌNH & HOẠT ĐỘNG HỆ THỐNG */}
+              {(selectedStudentForHotspot.activityNote ||
+                isSystemActivityMessage(selectedStudentForHotspot.question)) && (
+                <div className="p-4 rounded-2xl bg-sky-50/80 border border-sky-200/90">
+                  <h4 className="font-montserrat font-bold text-xs uppercase text-sky-900 tracking-wider mb-1.5 flex items-center gap-1.5">
+                    <Activity className="w-4 h-4 text-sky-600" />
+                    <span>Theo Dõi Tiến Trình & Hoạt Động Học Sinh</span>
+                  </h4>
+                  <p className="text-xs text-sky-950 leading-relaxed">
+                    {selectedStudentForHotspot.activityNote || selectedStudentForHotspot.question}
+                  </p>
+                </div>
+              )}
+
               {/* PHẦN 3: CÂU HỎI THẮC MẮC & GIẢI ĐÁP CỦA GIÁO VIÊN */}
               <div>
                 <h4 className="font-montserrat font-bold text-xs uppercase text-[#0F2942] tracking-wider mb-2.5 flex items-center gap-1.5">
@@ -10528,14 +10606,21 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                   Câu Hỏi Của Học Sinh & Hồi Đáp Của Thầy Cô
                 </h4>
 
-                <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/90 mb-3">
-                  <span className="text-[10px] font-extrabold uppercase text-amber-800 block mb-1">
-                    Học sinh {selectedStudentForHotspot.studentName} thắc mắc:
-                  </span>
-                  <p className="text-xs text-stone-900 font-serif italic leading-relaxed">
-                    "{selectedStudentForHotspot.question}"
-                  </p>
-                </div>
+                {selectedStudentForHotspot.question &&
+                !isSystemActivityMessage(selectedStudentForHotspot.question) ? (
+                  <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/90 mb-3">
+                    <span className="text-[10px] font-extrabold uppercase text-amber-800 block mb-1">
+                      Học sinh {selectedStudentForHotspot.studentName} thắc mắc:
+                    </span>
+                    <p className="text-xs text-stone-900 font-serif italic leading-relaxed">
+                      "{selectedStudentForHotspot.question}"
+                    </p>
+                  </div>
+                ) : (
+                  <div className="p-3.5 rounded-2xl bg-stone-50 border border-stone-200 mb-3 text-xs text-stone-500 italic">
+                    Học sinh chưa gửi câu hỏi thắc mắc nào. Thầy/cô vẫn có thể gửi lời nhắn dặn dò bên dưới.
+                  </div>
+                )}
 
                 {/* Nếu đã có phản hồi */}
                 {selectedStudentForHotspot.teacherReply && (
@@ -10612,6 +10697,183 @@ export default function TeacherDashboard({ onExitToSite, initialTab }) {
                 Đóng
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL CHỈNH SỬA THÔNG TIN & XẾP LỚP HỌC SINH (CHỈ ADMIN & GIÁO VIÊN)
+          ========================================================================= */}
+      {editingStudentInfo && (isAdmin || isTeacher) && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          onClick={() => setEditingStudentInfo(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-t-4 border-[#8B1A1A] space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-3">
+              <div>
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+                  <Shield className="w-3 h-3" />
+                  <span>Quyền Admin & Giáo viên</span>
+                </span>
+                <h3 className="font-montserrat font-black text-base text-[#0F2942] uppercase mt-1.5">
+                  Điều Chỉnh Thông Tin & Xếp Lớp
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingStudentInfo(null)}
+                className="p-1 rounded-lg hover:bg-stone-100 text-stone-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!editingStudentInfo.name.trim()) return;
+                const finalClassId =
+                  editingStudentInfo.className === "__custom__"
+                    ? editingStudentInfo.customClassName.trim() || editingStudentInfo.oldClassId
+                    : editingStudentInfo.className;
+
+                const res = updateStudentInfoAndClass({
+                  oldClassId: editingStudentInfo.oldClassId,
+                  studentId: editingStudentInfo.studentId,
+                  oldName: editingStudentInfo.oldName,
+                  oldEmail: editingStudentInfo.oldEmail,
+                  nextName: editingStudentInfo.name.trim(),
+                  nextEmail: editingStudentInfo.email.trim(),
+                  nextClassId: finalClassId,
+                  nextStudentCode: editingStudentInfo.studentCode.trim()
+                });
+
+                if (editingStudentInfo.matchedUserId && updateUser) {
+                  updateUser(editingStudentInfo.matchedUserId, {
+                    name: editingStudentInfo.name.trim(),
+                    email: editingStudentInfo.email.trim(),
+                    className: res.targetClassId,
+                    classDisplayName: `Lớp ${res.targetClassId}`
+                  });
+                }
+
+                setStudentEditToast(
+                  `Đã cập nhật thông tin & xếp lớp ${res.targetClassId} cho học sinh ${editingStudentInfo.name.trim()}.`
+                );
+                setTimeout(() => setStudentEditToast(null), 4000);
+                setEditingStudentInfo(null);
+              }}
+              className="space-y-3.5"
+            >
+              <div>
+                <label className="block text-xs font-bold uppercase text-stone-700 mb-1">
+                  Họ và Tên Học Sinh *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingStudentInfo.name}
+                  onChange={(e) =>
+                    setEditingStudentInfo({ ...editingStudentInfo, name: e.target.value })
+                  }
+                  placeholder="Nhập họ tên đầy đủ..."
+                  className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-stone-700 mb-1">
+                    Mã Học Sinh
+                  </label>
+                  <input
+                    type="text"
+                    value={editingStudentInfo.studentCode}
+                    onChange={(e) =>
+                      setEditingStudentInfo({ ...editingStudentInfo, studentCode: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs font-mono focus:outline-none focus:border-[#8B1A1A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-stone-700 mb-1">
+                    Xếp / Chuyển Lớp *
+                  </label>
+                  <select
+                    value={editingStudentInfo.className}
+                    onChange={(e) =>
+                      setEditingStudentInfo({ ...editingStudentInfo, className: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs font-bold bg-white focus:outline-none focus:border-[#8B1A1A] cursor-pointer"
+                  >
+                    {classesList.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {formatClassName(c)} ({c.id})
+                      </option>
+                    ))}
+                    <option value="__custom__">+ Nhập mã lớp mới...</option>
+                  </select>
+                </div>
+              </div>
+
+              {editingStudentInfo.className === "__custom__" && (
+                <div>
+                  <label className="block text-xs font-bold uppercase text-stone-700 mb-1">
+                    Mã Lớp Mới (VD: 11A2) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editingStudentInfo.customClassName}
+                    onChange={(e) =>
+                      setEditingStudentInfo({
+                        ...editingStudentInfo,
+                        customClassName: e.target.value
+                      })
+                    }
+                    placeholder="11A2"
+                    className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs font-bold focus:outline-none focus:border-[#8B1A1A]"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-stone-700 mb-1">
+                  Email / Tài Khoản
+                </label>
+                <input
+                  type="text"
+                  value={editingStudentInfo.email}
+                  onChange={(e) =>
+                    setEditingStudentInfo({ ...editingStudentInfo, email: e.target.value })
+                  }
+                  placeholder="email@hocsinh..."
+                  className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs font-mono focus:outline-none focus:border-[#8B1A1A]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200">
+                <button
+                  type="button"
+                  onClick={() => setEditingStudentInfo(null)}
+                  className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#8B1A1A] hover:bg-[#6e1414] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow transition cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Lưu & Đồng Bộ</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
