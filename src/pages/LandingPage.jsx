@@ -159,28 +159,28 @@ function StudyBlockTracker({
       <div
         ref={blockRef}
         id={`study-block-${block.id || bIdx}`}
-        className="relative rounded-2xl border border-stone-300/90 bg-gradient-to-br from-stone-100 via-stone-200/70 to-stone-100 shadow-xs my-5 p-4 sm:p-5 min-h-[116px] flex items-center justify-center overflow-hidden"
+        className="relative rounded-2xl border border-stone-200/90 bg-stone-100/80 shadow-xs my-5 p-3 sm:p-4 overflow-hidden"
       >
-        <div className="relative z-10 w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-2xl px-4 py-4 sm:px-5 sm:py-4 shadow-md border border-stone-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
+        <div className="relative z-10 w-full bg-white rounded-xl px-4 py-4 sm:px-6 sm:py-5 shadow-xs border border-stone-200/90 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0">
               <Lock className="w-4 h-4 text-amber-700" />
             </div>
 
-            <div className="min-w-0 space-y-1.5">
+            <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200/80 shrink-0">
-                  <Lock className="w-2.5 h-2.5" />
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-200/80 shrink-0">
+                  <Lock className="w-3 h-3" />
                   <span>Đang khóa</span>
                 </span>
-                <h4 className="font-bold text-sm sm:text-base text-[#0F2942]">
+                <h4 className="font-bold text-sm sm:text-base text-[#0F2942] break-words">
                   Hãy hoàn thành nội dung học tập trước để mở khóa
                 </h4>
               </div>
 
-              <div className="flex items-start gap-1.5 text-xs text-stone-600 leading-relaxed">
-                <CheckCircle2 className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
-                <span>
+              <div className="flex items-start gap-1.5 text-xs sm:text-[13px] text-stone-600 leading-relaxed">
+                <CheckCircle2 className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <span className="break-words">
                   Lưu ý: Nếu đã hoàn thành nội dung trước, em hãy bấm nút <strong className="text-[#8B1A1A]">Xác nhận hoàn thành</strong> ở khối đó để tiếp tục mở khóa khối tiếp theo.
                 </span>
               </div>
@@ -191,9 +191,9 @@ function StudyBlockTracker({
             type="button"
             onClick={handleScrollToBlocking}
             title="Quay lại khối học trước để hoàn thành"
-            className="shrink-0 py-2.5 px-4 rounded-xl bg-[#8B1A1A] hover:bg-red-800 text-white font-bold text-xs shadow-sm transition-colors duration-200 flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full md:w-auto shrink-0 py-2.5 px-4 rounded-xl bg-[#8B1A1A] hover:bg-red-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-colors duration-200 flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <ArrowUp className="w-3.5 h-3.5" />
+            <ArrowUp className="w-4 h-4" />
             <span>Quay lại khối trước</span>
           </button>
         </div>
@@ -914,7 +914,7 @@ export default function LandingPage() {
                     <FormattedText
                       as="div"
                       text={siteData.welcomeDescription}
-                      className="leading-[1.75] text-justify transition-all duration-300 drop-shadow-[0_1px_1px_rgba(255,255,255,0.7)] whitespace-pre-line"
+                      className="leading-[1.75] text-left break-words transition-all duration-300 drop-shadow-[0_1px_1px_rgba(255,255,255,0.7)] whitespace-pre-line"
                       style={{
                         fontFamily: getFontFamilyCss(siteData.descFont),
                         fontSize: siteData.descSize || "24px",
@@ -1756,7 +1756,7 @@ export default function LandingPage() {
                 <FormattedText
                   as="div"
                   text={block.content}
-                  className="text-sm sm:text-base leading-relaxed text-stone-800 text-justify whitespace-pre-line"
+                  className="text-sm sm:text-base leading-relaxed text-stone-800 text-left break-words whitespace-pre-line"
                   style={{
                     fontFamily: getFontFamilyCss(block.descFont || block.fontFamily || tabTypo?.descFont),
                     fontSize: block.fontSize || tabTypo?.descSize || "16px",
@@ -1894,7 +1894,7 @@ export default function LandingPage() {
                     <FormattedText
                       as="div"
                       text={block.content}
-                      className="text-sm leading-relaxed text-stone-700 text-justify whitespace-pre-line"
+                      className="text-sm leading-relaxed text-stone-700 text-left break-words whitespace-pre-line"
                       style={{
                         fontFamily: getFontFamilyCss(block.descFont || tabTypo?.descFont),
                         fontSize: block.fontSize || tabTypo?.descSize || "16px",
@@ -1931,7 +1931,7 @@ export default function LandingPage() {
                   <FormattedText
                     as="div"
                     text={block.col1?.content}
-                    className="text-xs sm:text-sm text-stone-700 leading-relaxed text-justify whitespace-pre-line"
+                    className="text-xs sm:text-sm text-stone-700 leading-relaxed text-left break-words whitespace-pre-line"
                   />
                 </div>
 
@@ -1956,7 +1956,7 @@ export default function LandingPage() {
                   <FormattedText
                     as="div"
                     text={block.col2?.content}
-                    className="text-xs sm:text-sm text-stone-700 leading-relaxed text-justify whitespace-pre-line"
+                    className="text-xs sm:text-sm text-stone-700 leading-relaxed text-left break-words whitespace-pre-line"
                   />
                 </div>
               </div>
@@ -2057,7 +2057,7 @@ export default function LandingPage() {
                               </span>
                               <KindIcon className="w-3.5 h-3.5 text-[#8B1A1A]/75 shrink-0" />
                             </div>
-                            <p className="font-bold text-xs text-[#0F2942] group-hover/res:text-[#8B1A1A] transition line-clamp-2">
+                            <p className="font-bold text-xs sm:text-sm text-[#0F2942] group-hover/res:text-[#8B1A1A] transition break-words">
                               {item.name}
                             </p>
                           </div>
@@ -2084,7 +2084,7 @@ export default function LandingPage() {
                             </span>
                             <KindIcon className="w-3.5 h-3.5 text-stone-400 shrink-0" />
                           </div>
-                          <p className="font-bold text-xs text-[#0F2942] group-hover/res:text-[#8B1A1A] transition line-clamp-2">
+                          <p className="font-bold text-xs sm:text-sm text-[#0F2942] group-hover/res:text-[#8B1A1A] transition break-words">
                             {item.name}
                           </p>
                         </div>
@@ -2610,7 +2610,7 @@ export default function LandingPage() {
                               <FormattedText
                                 as="div"
                                 text={currentReform.summary}
-                                className="leading-relaxed text-justify whitespace-pre-line"
+                                className="leading-relaxed text-left break-words whitespace-pre-line"
                                 style={{
                                   fontFamily: getFontFamilyCss(currentReform.summaryFont || tabTypo.descFont),
                                   fontSize: currentReform.summarySize || tabTypo.descSize || "17px",
@@ -2675,7 +2675,7 @@ export default function LandingPage() {
                           <FormattedText
                             as="div"
                             text={currentReform.overlayText || currentReform.summary}
-                            className="leading-relaxed text-justify text-white/90 text-sm sm:text-base whitespace-pre-line"
+                            className="leading-relaxed text-left break-words text-white/90 text-sm sm:text-base whitespace-pre-line"
                             style={{ fontFamily: getFontFamilyCss(currentReform.summaryFont || tabTypo.descFont) }}
                           />
                         </div>
@@ -2767,7 +2767,7 @@ export default function LandingPage() {
                           <FormattedText
                             as="div"
                             text={currentReform.summary}
-                            className="leading-relaxed text-justify transition-all whitespace-pre-line"
+                            className="leading-relaxed text-left break-words transition-all whitespace-pre-line"
                             style={{
                               fontFamily: getFontFamilyCss(currentReform.summaryFont || tabTypo.descFont),
                               fontSize: currentReform.summarySize || tabTypo.descSize || "18px",
@@ -2832,7 +2832,7 @@ export default function LandingPage() {
                           {secObj.blocks.map((blk, bIdx) => renderDynamicBlock(blk, bIdx, tabTypo, secObj))}
                         </div>
                       ) : (
-                        <div className="text-sm sm:text-base leading-relaxed text-stone-800 text-justify space-y-3">
+                        <div className="text-sm sm:text-base leading-relaxed text-stone-800 text-left break-words space-y-3">
                           <p>{secObj.content}</p>
                         </div>
                       )}
@@ -2890,7 +2890,7 @@ export default function LandingPage() {
                           {secObj.blocks.map((blk, bIdx) => renderDynamicBlock(blk, bIdx, tabTypo, secObj))}
                         </div>
                       ) : (
-                        <div className="text-sm sm:text-base leading-relaxed text-stone-800 text-justify space-y-4">
+                        <div className="text-sm sm:text-base leading-relaxed text-stone-800 text-left break-words space-y-4">
                           <p>{secObj.content}</p>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                             <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 space-y-1">
@@ -2964,7 +2964,7 @@ export default function LandingPage() {
                           {secObj.blocks.map((blk, bIdx) => renderDynamicBlock(blk, bIdx, tabTypo, secObj))}
                         </div>
                       ) : (
-                        <div className="text-sm sm:text-base leading-relaxed text-stone-800 text-justify">
+                        <div className="text-sm sm:text-base leading-relaxed text-stone-800 text-left break-words">
                           <p>{secObj.content}</p>
                         </div>
                       )}
@@ -3186,7 +3186,7 @@ export default function LandingPage() {
                         {customSecObj.blocks.map((blk, bIdx) => renderDynamicBlock(blk, bIdx, tabTypo, customSecObj))}
                       </div>
                     ) : (
-                      <div className="text-sm sm:text-base leading-relaxed text-stone-800 text-justify">
+                      <div className="text-sm sm:text-base leading-relaxed text-stone-800 text-left break-words">
                         <p>{customSecObj?.content || "Nội dung phân mục đang được cập nhật."}</p>
                       </div>
                     )}
@@ -3233,7 +3233,7 @@ export default function LandingPage() {
                 <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 mr-2">
                   {previewResourceItem.tag || previewResourceItem.type || "Tài liệu"}
                 </span>
-                <h3 className="font-bold text-sm sm:text-base text-[#0F2942] truncate inline-block align-middle max-w-[60vw]">
+                <h3 className="font-bold text-sm sm:text-base text-[#0F2942] break-words">
                   {previewResourceItem.name}
                 </h3>
               </div>
