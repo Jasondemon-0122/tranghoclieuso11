@@ -44,7 +44,8 @@ import {
   Folder,
   RefreshCw,
   Image as ImageIcon,
-  Download
+  Download,
+  AlertCircle
 } from "lucide-react";
 import Model3DViewer from "../components/common/Model3DViewer";
 import OpenQuestionBlock from "../components/common/OpenQuestionBlock";
@@ -181,7 +182,7 @@ function StudyBlockTracker({
                   <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                   <span className="shrink-0">Cần xong:</span>
                   <span className="font-semibold text-[#8B1A1A] truncate">
-                    {blockingBlock.title || "Khối bắt buộc trước đó"}
+                    {stripRichHtml(blockingBlock.title) || "Khối bắt buộc trước đó"}
                   </span>
                 </div>
               )}
