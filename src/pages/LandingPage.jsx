@@ -144,8 +144,10 @@ function StudyBlockTracker({
   const progressPercent = Math.min(100, Math.round((timeSpent / minTime) * 100));
 
   const handleScrollToBlocking = () => {
-    if (!blockingBlock?.id) return;
-    const el = document.getElementById(`study-block-${blockingBlock.id}`);
+    if (!blockingBlock) return;
+    const el =
+      (blockingBlock.id && document.getElementById(`study-block-${blockingBlock.id}`)) ||
+      (blockingBlock.effectiveId && document.getElementById(`study-block-${blockingBlock.effectiveId}`));
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
     }
@@ -159,44 +161,40 @@ function StudyBlockTracker({
         id={`study-block-${block.id || bIdx}`}
         className="relative rounded-2xl border border-stone-300/90 bg-gradient-to-br from-stone-100 via-stone-200/70 to-stone-100 shadow-xs my-5 p-4 sm:p-5 min-h-[116px] flex items-center justify-center overflow-hidden"
       >
-
-        <div className="relative z-10 w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 shadow-md border border-stone-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0">
+        <div className="relative z-10 w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-2xl px-4 py-4 sm:px-5 sm:py-4 shadow-md border border-stone-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
               <Lock className="w-4 h-4 text-amber-700" />
             </div>
 
-            <div className="min-w-0 space-y-1">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200/80 shrink-0">
                   <Lock className="w-2.5 h-2.5" />
                   <span>Đang khóa</span>
                 </span>
-                <h4 className="font-bold text-sm text-[#0F2942] truncate">
-                  {stripRichHtml(block.title) || `Khối học #${bIdx + 1}`}
+                <h4 className="font-bold text-sm sm:text-base text-[#0F2942]">
+                  Hãy hoàn thành nội dung học tập trước để mở khóa
                 </h4>
               </div>
 
-              {blockingBlock && (
-                <div className="flex items-center gap-1.5 text-xs text-stone-600 min-w-0">
-                  <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                  <span className="shrink-0">Cần xong:</span>
-                  <span className="font-semibold text-[#8B1A1A] truncate">
-                    {stripRichHtml(blockingBlock.title) || "Khối bắt buộc trước đó"}
-                  </span>
-                </div>
-              )}
+              <div className="flex items-start gap-1.5 text-xs text-stone-600 leading-relaxed">
+                <CheckCircle2 className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                <span>
+                  Lưu ý: Nếu đã hoàn thành nội dung trước, em hãy bấm nút <strong className="text-[#8B1A1A]">Xác nhận hoàn thành</strong> ở khối đó để tiếp tục mở khóa khối tiếp theo.
+                </span>
+              </div>
             </div>
           </div>
 
           <button
             type="button"
             onClick={handleScrollToBlocking}
-            title="Cuộn lên khối bắt buộc cần hoàn thành trước"
-            className="shrink-0 py-2 px-3.5 rounded-xl bg-[#8B1A1A] hover:bg-red-800 text-white font-bold text-xs shadow-sm transition-colors duration-200 flex items-center justify-center gap-1.5 cursor-pointer"
+            title="Quay lại khối học trước để hoàn thành"
+            className="shrink-0 py-2.5 px-4 rounded-xl bg-[#8B1A1A] hover:bg-red-800 text-white font-bold text-xs shadow-sm transition-colors duration-200 flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <ArrowUp className="w-3.5 h-3.5" />
-            <span>Tới khối trước</span>
+            <span>Quay lại khối trước</span>
           </button>
         </div>
       </div>
