@@ -955,6 +955,7 @@ export const useAppStore = create((set, get) => ({
             confidence: item.confidence_level || "medium",
             activityNote: isSys ? item.question_text : "",
             question: isSys ? "" : (item.question_text || ""),
+            surveyCompleted: !isSys,
             updatedAt: new Date(item.created_at).toLocaleTimeString("vi-VN", {
               hour: "2-digit",
               minute: "2-digit"
@@ -990,6 +991,7 @@ export const useAppStore = create((set, get) => ({
                 confidence: "medium",
                 activityNote: act.details || "Học sinh đã đăng nhập học",
                 question: "",
+                surveyCompleted: false,
                 updatedAt: new Date(act.created_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
                 submissionDate: new Date(act.created_at).toLocaleString("vi-VN")
               })
@@ -1028,6 +1030,10 @@ export const useAppStore = create((set, get) => ({
       id: "log-" + Date.now(),
       updatedAt: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
       submissionDate: new Date().toLocaleString("vi-VN"),
+      surveyCompleted:
+        newLog.surveyCompleted !== undefined
+          ? newLog.surveyCompleted
+          : Boolean(newLog.question && !isSystemActivityMessage(newLog.question) && !newLog.activityNote),
       ...newLog
     });
 

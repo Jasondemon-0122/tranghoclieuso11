@@ -192,7 +192,7 @@ export default function SurveyBlockEditor({ block, tabTypography, onUpdateBlock 
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+      <div className="space-y-2.5">
         <div>
           <label className="block text-[11px] font-bold uppercase text-gray-600 mb-1">
             Gợi Ý Trong Ô Nhập (Placeholder)
@@ -206,15 +206,37 @@ export default function SurveyBlockEditor({ block, tabTypography, onUpdateBlock 
           />
         </div>
 
-        <label className="flex items-center gap-2 text-xs font-semibold text-stone-700 cursor-pointer pt-4">
-          <input
-            type="checkbox"
-            checked={block.requireQuestion !== false}
-            onChange={(e) => onUpdateBlock({ requireQuestion: e.target.checked })}
-            className="accent-[#8B1A1A] w-4 h-4 cursor-pointer"
-          />
-          <span>Bắt buộc học sinh nhập câu hỏi/ý kiến trước khi gửi</span>
-        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label className="flex items-center gap-2 text-xs font-semibold text-stone-700 cursor-pointer p-2.5 rounded-xl bg-stone-50 border border-stone-200 hover:border-stone-300">
+            <input
+              type="checkbox"
+              checked={block.requireQuestion !== false}
+              onChange={(e) => onUpdateBlock({ requireQuestion: e.target.checked })}
+              className="accent-[#8B1A1A] w-4 h-4 cursor-pointer shrink-0"
+            />
+            <span>Bắt buộc nhập câu hỏi/ý kiến trước khi gửi</span>
+          </label>
+
+          <label className="flex items-start gap-2 text-xs font-semibold text-amber-950 cursor-pointer p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 hover:border-amber-400">
+            <input
+              type="checkbox"
+              checked={Boolean(block.requireSurveyForCompletion)}
+              onChange={(e) =>
+                onUpdateBlock({
+                  requireSurveyForCompletion: e.target.checked,
+                  ...(e.target.checked ? { isRequired: true } : {})
+                })
+              }
+              className="accent-[#8B1A1A] w-4 h-4 cursor-pointer shrink-0 mt-0.5"
+            />
+            <div>
+              <span className="block font-bold">Bắt buộc làm khảo sát để tính Hoàn thành</span>
+              <span className="block text-[11px] font-normal text-amber-800 mt-0.5">
+                Nếu chưa làm, hệ thống sẽ báo cho Giáo viên trong LMS.
+              </span>
+            </div>
+          </label>
+        </div>
       </div>
     </div>
   );

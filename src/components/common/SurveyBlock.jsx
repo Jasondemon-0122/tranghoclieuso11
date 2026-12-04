@@ -33,7 +33,8 @@ export default function SurveyBlock({
   reformTitle = "",
   tabTypo,
   onSubmitSurvey,
-  isPreview = false
+  isPreview = false,
+  isAlreadySubmitted = false
 }) {
   const options =
     Array.isArray(block?.ratingOptions) && block.ratingOptions.length > 0
@@ -47,7 +48,7 @@ export default function SurveyBlock({
   const [selectedId, setSelectedId] = useState(options[0]?.id || "high");
   const [note, setNote] = useState("");
   const [warning, setWarning] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(Boolean(isAlreadySubmitted));
   const [submitting, setSubmitting] = useState(false);
 
   const showRating = block?.showRating !== false;
@@ -126,20 +127,28 @@ export default function SurveyBlock({
   return (
     <div className="space-y-4">
       {block?.title && (
-        <div className="flex items-center gap-2.5 border-b border-stone-200 pb-2">
-          <span className="w-8 h-8 rounded-xl bg-orange-100 border border-orange-200 text-orange-800 flex items-center justify-center shrink-0">
-            <ClipboardCheck className="w-4 h-4" />
-          </span>
-          <h4
-            className="font-bold text-base sm:text-lg uppercase"
-            style={{
-              fontFamily: getFontFamilyCss(block?.headingFont || tabTypo?.headingFont),
-              ...(block?.headingSize ? { fontSize: block.headingSize } : {}),
-              color: block?.headingColor || tabTypo?.headingColor || "#8B1A1A"
-            }}
-          >
-            {block.title}
-          </h4>
+        <div className="flex items-center justify-between gap-2.5 border-b border-stone-200 pb-2 flex-wrap">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xl bg-orange-100 border border-orange-200 text-orange-800 flex items-center justify-center shrink-0">
+              <ClipboardCheck className="w-4 h-4" />
+            </span>
+            <h4
+              className="font-bold text-base sm:text-lg uppercase"
+              style={{
+                fontFamily: getFontFamilyCss(block?.headingFont || tabTypo?.headingFont),
+                ...(block?.headingSize ? { fontSize: block.headingSize } : {}),
+                color: block?.headingColor || tabTypo?.headingColor || "#8B1A1A"
+              }}
+            >
+              <FormattedText as="span" text={block.title} />
+            </h4>
+          </div>
+          {block?.requireSurveyForCompletion && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+              <AlertTriangle className="w-3 h-3 text-amber-700" />
+              <span>Bắt buộc hoàn thành</span>
+            </span>
+          )}
         </div>
       )}
 

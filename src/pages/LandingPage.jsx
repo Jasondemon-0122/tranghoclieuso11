@@ -96,6 +96,7 @@ function StudyBlockTracker({
   isCompleted,
   completedData,
   onConfirmComplete,
+  requireSurveyPending = false,
   children
 }) {
   const minTime = Number(block.minStudyTime) || 30;
@@ -279,22 +280,29 @@ function StudyBlockTracker({
         {!isCompleted && (
           <div className="pt-4 border-t border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-3">
             <p className="text-xs text-stone-500 italic text-center sm:text-left">
-              {isTimeFinished
-                ? "Bạn đã theo dõi đủ thời gian! Hãy bấm xác nhận bên phải để mở khóa nội dung tiếp theo."
-                : `Vui lòng đọc kỹ nội dung bài học thêm ${minTime - timeSpent} giây nữa.`}
+              {requireSurveyPending
+                ? "Em cần hoàn thành & gửi khảo sát ở trên trước khi được tính Hoàn thành học tập!"
+                : isTimeFinished
+                  ? "Bạn đã theo dõi đủ thời gian! Hãy bấm xác nhận bên phải để mở khóa nội dung tiếp theo."
+                  : `Vui lòng đọc kỹ nội dung bài học thêm ${minTime - timeSpent} giây nữa.`}
             </p>
 
             <button
               type="button"
-              disabled={!isTimeFinished}
+              disabled={!isTimeFinished || requireSurveyPending}
               onClick={() => onConfirmComplete(timeSpent)}
               className={`w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-md active:scale-95 ${
-                isTimeFinished
+                isTimeFinished && !requireSurveyPending
                   ? "bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white shadow-emerald-200 ring-4 ring-emerald-400/20"
                   : "bg-stone-200 text-stone-400 cursor-not-allowed border border-stone-300"
               }`}
             >
-              {isTimeFinished ? (
+              {requireSurveyPending ? (
+                <>
+                  <AlertCircle className="w-4 h-4 text-amber-600" />
+                  <span>Cần gửi khảo sát trước</span>
+                </>
+              ) : isTimeFinished ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-emerald-200" />
                   <span>Xác Nhận Đã Đọc & Hoàn Thành (Mở Tiếp)</span>
@@ -364,6 +372,7 @@ export default function LandingPage() {
   const [activeSection, setActiveSection] = useState("sec-banner");
   const [selectedReform, setSelectedReform] = useState(null);
   const [previewResourceItem, setPreviewResourceItem] = useState(null);
+  const [submittedSurveyBlocks, setSubmittedSurveyBlocks] = useState({});
 
   // State cho In-Place Real-Time Component Editor
   const [editorTarget, setEditorTarget] = useState(null); // { type: 'brand'|'banner'|'intro'|'reform'|'block', id?: string }
@@ -2280,12 +2289,15 @@ export default function LandingPage() {
           }
 
           if (block.type === "survey") {
+            const surveyBlkId = block.id || `sec-${secObj?.id || "blk"}-${bIdx}`;
+            const alreadyDone = Boolean(submittedSurveyBlocks[surveyBlkId] || isCompleted);
             return (
               <div key={block.id || bIdx} className="my-4">
                 <SurveyBlock
                   block={block}
                   reformTitle={currentReform.title}
                   tabTypo={tabTypo}
+                  isAlreadySubmitted={alreadyDone}
                   onSubmitSurvey={async ({ confidence: conf, status, question }) => {
                     await addStudentLog({
                       studentName: currentUser ? currentUser.name : "Học sinh (Khách vãng lai)",
@@ -2295,8 +2307,21 @@ export default function LandingPage() {
                       timeSpent: "04 phút",
                       status,
                       confidence: conf,
-                      question
+                      question,
+                      surveyCompleted: true
                     });
+                    setSubmittedSurveyBlocks((prev) => ({ ...prev, [surveyBlkId]: true }));
+                    if (block.requireSurveyForCompletion) {
+                      markBlockCompleted(studentKey, surveyBlkId, block.minStudyTime || 30, {
+                        blockTitle: block.title || "Khảo sát bắt buộc",
+                        sectionTitle: secObj?.title || "",
+                        reformId: currentReform.id,
+                        reformTitle: currentReform.title,
+                        minStudyTime: block.minStudyTime || 30,
+                        studentName: currentUser?.name || currentUser?.username || "Học sinh",
+                        className: currentUser?.className || "11A1"
+                      });
+                    }
                   }}
                 />
               </div>
@@ -2309,6 +2334,12 @@ export default function LandingPage() {
           const innerContent = renderInnerContent();
           if (!innerContent) return null;
 
+          const requireSurveyPending =
+            block.type === "survey" &&
+            Boolean(block.requireSurveyForCompletion) &&
+            !submittedSurveyBlocks[effectiveBlockId] &&
+            !isCompleted;
+
           return (
             <StudyBlockTracker
               key={block.id || bIdx}
@@ -2318,6 +2349,7 @@ export default function LandingPage() {
               blockingBlock={blockingBlock}
               isCompleted={isCompleted}
               completedData={completedData}
+              requireSurveyPending={requireSurveyPending}
               onConfirmComplete={(timeSpent) => {
                 markBlockCompleted(studentKey, effectiveBlockId, timeSpent, {
                   blockTitle: block.title,
@@ -3023,7 +3055,8 @@ export default function LandingPage() {
                               timeSpent: "04 phút",
                               status: statusMap[confidence],
                               confidence: confidence,
-                              question: interestNote.trim()
+                              question: interestNote.trim(),
+                              surveyCompleted: true
                             });
                             setSubmittedNote(true);
                           }}
